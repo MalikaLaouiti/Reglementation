@@ -116,10 +116,125 @@ Ajouter `--scale arbitrage-service=2` pour essayer le load balancing.
 
 Les ports ne sont ouverts que sur la machine locale. Parmi les services, seule la gateway est exposée : <http://127.0.0.1:18080>. Si un port est déjà utilisé, il se change dans `.env` (voir `.env.example`).
 
+### Lancement depuis le terminal (VS Code)
+
+Pour développer, seuls Kafka, PostgreSQL et Kafka UI restent dans Docker. Le script `lancer.ps1` démarre un service avec Maven : il lit les mots de passe dans `.env`, règle les ports et active le profil `sans-jwt`.
+
+```powershell
+docker compose --profile arbitrage down    # arrêter d'abord les services lancés par Docker
+docker compose up -d kafka postgres kafka-ui
+```
+
+Lancer ensuite chaque service dans son propre terminal, dans cet ordre :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File lancer.ps1 discovery-server
+powershell -ExecutionPolicy Bypass -File lancer.ps1 reglement-service
+powershell -ExecutionPolicy Bypass -File lancer.ps1 arbitrage-service
+powershell -ExecutionPolicy Bypass -File lancer.ps1 api-gateway
+```
+
+| Service | Port avec `lancer.ps1` |
+| --- | --- |
+| `discovery-server` | 8761 |
+| `api-gateway` | 18085 |
+| `reglement-service` | 18081 |
+| `arbitrage-service` | 18082 |
+
+Après une modification du code, `Ctrl + C` puis la même commande relance le service.
+
+Kafka UI affiche les topics et les événements publiés : <http://127.0.0.1:18090>.
+
 ### Exemple
 
 Une fois les services lancés, ce script joue un match complet, de la publication du règlement à la clôture de la feuille :
 
 ```powershell
+# Services lancés avec lancer.ps1 (gateway sur 18085)
 powershell -ExecutionPolicy Bypass -File exemples/match.ps1
+
+# Services lancés avec Docker Compose (gateway sur 18080)
+powershell -ExecutionPolicy Bypass -File exemples/match.ps1 -Url http://127.0.0.1:18080
 ```
+
+### Tester avec Postman
+
+Toutes les requêtes passent par la gateway : `http://127.0.0.1:18085` avec `lancer.ps1`, ou `http://127.0.0.1:18080` avec Docker Compose. Dans Postman, choisir **Auth > No Auth** et **Body > raw > JSON**.
+
+#### 1. Vérifier que tout tourne
+
+| Méthode | URL |
+| --- | --- |
+| GET | `http://127.0.0.1:18085/actuator/health` |
+| GET | `http://127.0.0.1:8761` (Eureka, seulement avec `lancer.ps1`) |
+
+#### 2. Règlements (`reglement-service`)
+
+| Méthode | URL | Action |
+| --- | --- | --- |
+| POST | `/reglement/reglements` | Créer un règlement |
+| POST | `/reglement/reglements/{id}/versions` | Créer un brouillon |
+| PUT | `/reglement/reglements/{id}/versions/1` | Modifier le brouillon |
+| POST | `/reglement/reglements/{id}/versions/1/publication` | Publier (sans body) |
+| GET | `/reglement/reglements/{id}` | Consulter un règlement |
+| GET | `/reglement/reglements/{id}/versions/1` | Consulter une version |
+
+Créer un règlement, puis copier l'`id` de la réponse :
+
+```json
+{ "nom": "Ligue U19", "sport": "FOOTBALL" }
+```
+
+Créer ou modifier un brouillon :
+
+```json
+{
+  "dateEffet": "2027-01-01",
+  "contenu": {
+    "structure": { "nombrePeriodes": 2, "dureePeriodeMinutes": 45, "joueursSurTerrain": 11, "joueursMinimum": 7, "remplacantsInscritsMax": 12, "remplacementsMax": 5, "retourRemplacementAutorise": false },
+    "modeleScore": "BUTS",
+    "format": "CHAMPIONNAT",
+    "departage": { "methode": "AUCUNE", "nombrePeriodesProlongation": 0, "dureePeriodeProlongationMinutes": 0 },
+    "decisionsDeJeu": [{ "code": "PENALTY", "libelle": "Penalty" }],
+    "sanctions": [{ "code": "AVERTISSEMENT", "libelle": "Carton jaune" }, { "code": "EXCLUSION", "libelle": "Carton rouge" }],
+    "avertissementsPourExclusion": 2,
+    "bareme": [{ "codeSanction": "EXCLUSION", "motif": "Exclusion", "matchsSuspension": 1 }],
+    "cumulAvertissements": { "seuil": 3, "matchsSuspension": 1 },
+    "varUtilisee": true,
+    "scoreForfait": { "vainqueur": 3, "perdant": 0 },
+    "delais": { "confirmationReserveJoursOuvres": 2, "reclamationJoursOuvres": 2, "appelJours": 7 },
+    "regles": []
+  }
+}
+```
+
+#### 3. Feuille de match (`arbitrage-service`)
+
+L'arbitre et les licences arrivent par Kafka. Ce script les publie, prépare un match en cours et affiche ses identifiants (ajouter `-Url http://127.0.0.1:18080` avec Docker Compose) :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File exemples/match.ps1 -Preparer
+```
+
+Créer dans Postman des variables avec les noms affichés (`feuilleId`, `domicileId`, `joueurDomicileId`…). Les URL ci-dessous commencent par `/arbitrage/feuilles/{{feuilleId}}` :
+
+| Méthode | Suite de l'URL | Body |
+| --- | --- | --- |
+| GET | (rien) | aucun |
+| POST | `/buts` | `{"equipeCrediteeId":"{{domicileId}}","buteurId":"{{joueurDomicileId}}","minute":12,"typeBut":"NORMAL"}` |
+| POST | `/buts/{butId}/annulation` | `{"motif":"Hors-jeu"}` |
+| POST | `/fautes` | `{"equipeId":"{{exterieurId}}","auteurId":"{{joueurExterieurId}}","minute":30,"codeDecision":"PENALTY","avantage":false}` |
+| POST | `/sanctions` | `{"equipeId":"{{exterieurId}}","personneId":"{{joueurExterieurId}}","codeSanction":"AVERTISSEMENT","minute":30}` |
+| POST | `/temps-additionnel` | `{"minutes":3}` |
+| POST | `/fin-periode` | aucun (à appeler 2 fois) |
+| POST | `/cloture` | `{"capitaineDomicileId":"{{capitaineDomicileId}}","capitaineExterieurId":"{{capitaineExterieurId}}"}` |
+| POST | `/rapport` | `{"texte":"Rien à signaler"}` |
+
+#### 4. Erreurs à provoquer
+
+| Action | Réponse attendue |
+| --- | --- |
+| Donner 2 avertissements au même joueur, puis le faire marquer | `422` : il est exclu |
+| Enregistrer un but après la fin du match | `409` |
+| Consulter un identifiant inconnu | `404` |
+| Créer un règlement sans `nom` | `400` |

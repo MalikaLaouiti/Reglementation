@@ -1,7 +1,8 @@
 # Joue un match complet par la gateway, sans JWT (profil sans-jwt).
 # Avant : docker compose --profile arbitrage up --build -d
 # Les services Arbitres et Joueurs de la plateforme n'existent pas ici : le script publie leurs evenements dans Kafka.
-param([string]$Url = 'http://127.0.0.1:18080')
+# Option -Preparer : s'arrete apres le coup d'envoi et affiche les identifiants a utiliser dans Postman.
+param([string]$Url = 'http://127.0.0.1:18085', [switch]$Preparer)
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [Text.Encoding]::ASCII   # pas de BOM vers Kafka
 Set-Location (Split-Path $PSScriptRoot)    # docker compose a besoin de la racine du projet
@@ -76,6 +77,16 @@ Attendre 'reception des licences' {
     Appel Put "$f/compositions/$domicile" @{ titulaires = $joueursDom; capitaineId = $joueursDom[0] }
     Appel Put "$f/compositions/$exterieur" @{ titulaires = $joueursExt; capitaineId = $joueursExt[0] } } | Out-Null
 Appel Post "$f/coup-envoi" | Out-Null
+
+if ($Preparer) {
+    ([ordered]@{
+        baseUrl = $Url; reglementId = $reglement.id; feuilleId = $feuille.id
+        domicileId = $domicile; exterieurId = $exterieur
+        capitaineDomicileId = $joueursDom[0]; joueurDomicileId = $joueursDom[9]
+        capitaineExterieurId = $joueursExt[0]; joueurExterieurId = $joueursExt[9]
+    }).GetEnumerator() | ForEach-Object { '{0,-22} {1}' -f $_.Key, $_.Value }
+    exit 0
+}
 
 Write-Host '4. Match : buts, penalty, cartons'
 Appel Post "$f/buts" @{ equipeCrediteeId = $domicile; buteurId = $joueursDom[9]; minute = 12; typeBut = 'NORMAL' } | Out-Null
