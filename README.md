@@ -10,7 +10,7 @@ Le système permet de :
 - tenir la feuille de match officielle : compositions, fautes, sanctions, remplacements, buts, VAR, prolongation et tirs au but ;
 - clôturer le match avec un score officiel et signé ;
 - suivre les suspensions des joueurs ;
-- contester une sanction ou un résultat (prévu) ;
+- contester une sanction ou un résultat ;
 - notifier les personnes concernées (prévu).
 
 Chaque match est lié à la version exacte du règlement en vigueur à l'ouverture de sa feuille. On peut donc toujours prouver quelles règles ont été appliquées.
@@ -25,7 +25,7 @@ La plateforme fournit l'authentification, les joueurs et les arbitres. Le décou
 | `api-gateway` | Point d'entrée unique | 8080 | Développé |
 | `reglement-service` | Règlements et versions | 8081 | Développé |
 | `arbitrage-service` | Feuille de match et score | 8082 | Développé |
-| `discipline-service` | Réclamations, décisions et suspensions | 8084 | En cours : suspensions |
+| `discipline-service` | Réclamations, décisions et suspensions | 8084 | En cours : suspensions, dossiers |
 | `notification-service` | Emails aux personnes concernées | 8085 | Prévu |
 
 ## Technologies
@@ -74,7 +74,7 @@ Les services métier ne s'appellent pas entre eux : ils échangent des événeme
 | --- | --- | --- |
 | `reglement.evenements.v1` | `reglement-service` | Versions publiées (topic compacté) |
 | `arbitrage.evenements.v1` | `arbitrage-service` | Faits du match, avec `matchId` comme clé pour garder leur ordre |
-| `discipline.evenements.v1` | `discipline-service` | Suspensions prononcées, purgées ou annulées |
+| `discipline.evenements.v1` | `discipline-service` | Dossiers déposés, décisions, suspensions |
 
 - **Contrats :** chaque événement a un schéma JSON dans `contracts/`, vérifié par des tests.
 - **Transactional outbox :** l'événement est enregistré dans la même transaction que la donnée métier, puis envoyé à Kafka par un relais.
@@ -244,11 +244,53 @@ Créer dans Postman des variables avec les noms affichés (`feuilleId`, `domicil
 
 Une exclusion suspend le joueur tout de suite, selon le barème du règlement. Les avertissements sont additionnés à la clôture de la feuille. Chaque match suivant de l'équipe, dans la même compétition, purge un match ; un match arrêté ne compte pas.
 
-#### 5. Erreurs à provoquer
+#### 5. Dossiers de réclamation (`discipline-service`)
+
+Un dossier passe par `DEPOSE` → `INSTRUIT` → `DECIDE` → `CLOS`. Il se dépose après la clôture de la feuille et avant la fin du délai fixé par le règlement.
+
+| Méthode | URL | Qui |
+| --- | --- | --- |
+| POST | `/discipline/dossiers` | Joueur, capitaine, entraîneur |
+| POST | `/discipline/dossiers/{id}/defenses` | L'équipe adverse |
+| POST | `/discipline/dossiers/{id}/instruction` | Administration |
+| POST | `/discipline/dossiers/{id}/decision` | Administration |
+| POST | `/discipline/dossiers/{id}/appel` | Le club dont la réclamation est refusée, une fois |
+| GET | `/discipline/dossiers/{id}` | Les deux clubs, administration |
+| GET | `/discipline/dossiers?statut=DEPOSE` | Administration |
+| GET | `/discipline/dossiers/{id}/journal` | Administration |
+
+| Rôle | Peut contester (`cible.type`) |
+| --- | --- |
+| `JOUEUR` | `JOUEUR` : un joueur adverse |
+| `CAPITAINE` | `EQUIPE` : l'équipe adverse ; `RESERVE` : confirmer une réserve |
+| `ENTRAINEUR` | `SANCTION` de son équipe, `MATCH`, `RESERVE` |
+
+Le rapport de l'arbitre (`/rapport` sur la feuille) ouvre un dossier tout seul. Un but ne se conteste pas : après le match, les décisions de fait sont définitives.
+
+Exemple : faire annuler un carton rouge. Sur la feuille préparée par `match.ps1 -Preparer`, donner une sanction `EXCLUSION` à `{{joueurDomicileId}}` (équipe `{{domicileId}}`), copier `sanctionId`, puis terminer les 2 périodes et clôturer.
+
+1. Déposer :
+
+```json
+{ "matchId": "{{matchId}}", "role": "ENTRAINEUR", "equipeId": "{{domicileId}}",
+  "cible": { "type": "SANCTION", "id": "{{sanctionId}}" }, "motif": "Le joueur n'a pas touché l'adversaire" }
+```
+
+2. Instruire : `{ "note": "Vidéo et rapport étudiés" }`
+3. Décider : `{ "verdict": "FONDEE", "effet": "ANNULER_SANCTION", "motif": "Contact inexistant" }`
+4. `GET /discipline/suspensions?joueurId={{joueurDomicileId}}` renvoie une liste vide.
+
+Pour refuser : `{ "verdict": "NON_FONDEE", "motif": "..." }` (ou `IRRECEVABLE`). Le club peut alors faire appel avec `{ "role": "ENTRAINEUR", "equipeId": "{{domicileId}}", "texte": "..." }`.
+
+Autres effets : `REJOUER_MATCH`, `FORFAIT` (avec `equipeId`), `SUSPENDRE` (avec `equipeId`, `personneId`, `matchsSuspension`). `REJOUER_MATCH` et `FORFAIT` sont publiés dans `DecisionRendue`, mais ne changent pas encore le score.
+
+#### 6. Erreurs à provoquer
 
 | Action | Réponse attendue |
 | --- | --- |
 | Donner 2 avertissements au même joueur, puis le faire marquer | `422` : il est exclu |
 | Enregistrer un but après la fin du match | `409` |
+| Déposer un dossier avant la clôture, ou deux fois sur le même point | `409` |
+| Contester une sanction de l'équipe adverse | `422` |
 | Consulter un identifiant inconnu | `404` |
 | Créer un règlement sans `nom` | `400` |

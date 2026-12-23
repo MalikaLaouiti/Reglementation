@@ -1,13 +1,16 @@
 package com.reglementation.discipline.application;
 
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.reglementation.discipline.domain.dossier.EffetDecide;
 import com.reglementation.discipline.domain.match.MatchJoue;
+import com.reglementation.discipline.domain.match.ReserveDeMatch;
 import com.reglementation.discipline.domain.match.SanctionDeMatch;
 import com.reglementation.discipline.domain.port.EventPublisher;
 import com.reglementation.discipline.domain.port.FaitsDeMatch;
@@ -40,6 +43,11 @@ public class GererSuspensions {
         faits.enregistrer(match);
     }
 
+    @Transactional
+    public void reserveFormulee(ReserveDeMatch reserve) {
+        faits.enregistrer(reserve);
+    }
+
     /** A sending-off suspends at once. Cautions are counted when the sheet is closed. */
     @Transactional
     public void sanctionAppliquee(SanctionDeMatch sanction, Instant le) {
@@ -65,16 +73,19 @@ public class GererSuspensions {
 
     /**
      * The match counts for suspensions given before its kick-off, then its own cautions are added up.
-     * An abandoned match serves nothing: it may be replayed, and Discipline decides its result.
+     * Two suspensions of one person are served one after the other. An abandoned match serves nothing: it may be replayed, and Discipline decides its result.
      * ponytail: matches sit on different partitions, so a late sanction event could miss the next match's closure;
      * recount from match_joue if a real backlog ever lasts longer than the days between two matches.
      */
     @Transactional
     public void feuilleCloturee(UUID matchId, boolean matchAlleASonTerme, Instant le) {
         var match = match(matchId);
+        faits.cloturer(matchId, le);
         if (matchAlleASonTerme) {
-            suspensions.findByCompetitionIdAndEquipeIdInAndStatutAndPrononceeLeBefore(match.competitionId(),
+            var dejaPurge = new HashSet<UUID>();
+            suspensions.findByCompetitionIdAndEquipeIdInAndStatutAndPrononceeLeBeforeOrderByPrononceeLe(match.competitionId(),
                     match.equipes(), StatutSuspension.EN_COURS, match.demarreLe()).forEach(s -> {
+                        if (!dejaPurge.add(s.getPersonneId())) return;
                         s.purgerUnMatch(matchId, le);
                         enregistrer(s);
                     });
@@ -89,6 +100,13 @@ public class GererSuspensions {
                         bareme.matchsPourCumul(), le));
             }
         }
+    }
+
+    /** Added by the committee, on top of any automatic suspension. */
+    @Transactional
+    public void suspendreParDecision(MatchJoue match, EffetDecide effet, Instant le) {
+        enregistrer(Suspension.prononcer(effet.personneId(), effet.equipeId(), match.competitionId(), match.matchId(),
+                MotifSuspension.DECISION, effet.matchsSuspension(), le));
     }
 
     @Transactional(readOnly = true)

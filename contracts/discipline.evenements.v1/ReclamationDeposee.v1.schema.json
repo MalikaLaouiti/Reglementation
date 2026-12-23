@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReclamationDeposee v1",
+  "description": "A dossier is filed, or appealed (instance 2). Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "competitionId",
+    "typeDossier",
+    "instance",
+    "roleDeposant",
+    "cibleType",
+    "cibleId",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "competitionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "typeDossier": {
+      "type": "string",
+      "enum": [
+        "RESERVE_QUALIFICATION",
+        "RESERVE_TECHNIQUE",
+        "RECLAMATION",
+        "APPEL_SANCTION",
+        "RAPPORT_ARBITRE"
+      ]
+    },
+    "instance": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "roleDeposant": {
+      "type": "string",
+      "enum": [
+        "JOUEUR",
+        "CAPITAINE",
+        "ENTRAINEUR",
+        "ARBITRE"
+      ]
+    },
+    "equipeDeposanteId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "cibleType": {
+      "type": "string",
+      "enum": [
+        "SANCTION",
+        "RESERVE",
+        "MATCH",
+        "EQUIPE",
+        "JOUEUR"
+      ]
+    },
+    "cibleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

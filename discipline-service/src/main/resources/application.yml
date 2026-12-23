@@ -39,11 +39,14 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 app:
+  fuseau: ${APP_FUSEAU:UTC}          # time zone of the competition, for deadlines
   kafka:
     topic: discipline.evenements.v1
     partitions: 6
     reglement-topic: reglement.evenements.v1
     arbitrage-topic: arbitrage.evenements.v1
+    platform:
+      joueurs-topic: ${JOUEURS_TOPIC:joueurs.evenements.v1}   # to confirm with the platform team
   outbox:
     poll-ms: 200
 eureka:

@@ -15,7 +15,7 @@ public interface SuspensionRepository {
 
     List<Suspension> findByPersonneIdAndStatut(UUID personneId, StatutSuspension statut);
 
-    List<Suspension> findByCompetitionIdAndEquipeIdInAndStatutAndPrononceeLeBefore(
+    List<Suspension> findByCompetitionIdAndEquipeIdInAndStatutAndPrononceeLeBeforeOrderByPrononceeLe(
             UUID competitionId, Collection<UUID> equipeIds, StatutSuspension statut, Instant avant);
 
     <S extends Suspension> S save(S suspension);

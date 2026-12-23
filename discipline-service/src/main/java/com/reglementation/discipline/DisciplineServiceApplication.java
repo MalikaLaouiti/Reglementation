@@ -1,7 +1,9 @@
 package com.reglementation.discipline;
 
 import java.time.Clock;
+import java.time.ZoneId;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
@@ -16,7 +18,7 @@ public class DisciplineServiceApplication {
     }
 
     @Bean
-    Clock clock() {
-        return Clock.systemUTC();
+    Clock clock(@Value("${app.fuseau}") ZoneId fuseau) { // its zone decides when a deadline day ends
+        return Clock.system(fuseau);
     }
 }

@@ -32,10 +32,11 @@ class KafkaConfig {
     KafkaAdmin.NewTopics topics(@Value("${app.kafka.topic}") String discipline,
                                 @Value("${app.kafka.reglement-topic}") String reglement,
                                 @Value("${app.kafka.arbitrage-topic}") String arbitrage,
+                                @Value("${app.kafka.platform.joueurs-topic}") String joueurs,
                                 @Value("${app.kafka.partitions}") int partitions) {
         // Our topic, and the DLQs we write to; producers own the topics we consume.
         return new KafkaAdmin.NewTopics(topic(discipline, partitions), topic(reglement + ".dlq", partitions),
-                topic(arbitrage + ".dlq", partitions));
+                topic(arbitrage + ".dlq", partitions), topic(joueurs + ".dlq", partitions));
     }
 
     private static NewTopic topic(String nom, int partitions) {

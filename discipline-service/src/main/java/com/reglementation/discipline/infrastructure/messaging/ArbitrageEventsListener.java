@@ -8,8 +8,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.reglementation.discipline.application.DeposerDossier;
 import com.reglementation.discipline.application.GererSuspensions;
 import com.reglementation.discipline.domain.match.MatchJoue;
+import com.reglementation.discipline.domain.match.ReserveDeMatch;
 import com.reglementation.discipline.domain.match.SanctionDeMatch;
 import com.reglementation.discipline.domain.regles.VersionReglementRef;
 
@@ -31,14 +33,23 @@ public class ArbitrageEventsListener {
     record FeuilleDeMatchClotureeV1(UUID matchId, String motifFin) {
     }
 
+    record ReserveFormuleeV1(UUID matchId, UUID reserveId, String typeReserve, UUID equipeId) {
+    }
+
+    record RapportDeMatchDeposeV1(UUID matchId, String texte) {
+    }
+
     private final ObjectMapper json;
     private final TraitementIdempotent idempotent;
     private final GererSuspensions suspensions;
+    private final DeposerDossier dossiers;
 
-    ArbitrageEventsListener(ObjectMapper json, TraitementIdempotent idempotent, GererSuspensions suspensions) {
+    ArbitrageEventsListener(ObjectMapper json, TraitementIdempotent idempotent, GererSuspensions suspensions,
+                            DeposerDossier dossiers) {
         this.json = json;
         this.idempotent = idempotent;
         this.suspensions = suspensions;
+        this.dossiers = dossiers;
     }
 
     @KafkaListener(topics = "${app.kafka.arbitrage-topic}")
@@ -51,7 +62,7 @@ public class ArbitrageEventsListener {
                     var p = json.treeToValue(env.payload(), MatchDemarreV1.class);
                     suspensions.matchDemarre(new MatchJoue(p.matchId(), p.competitionId(), p.equipeDomicileId(),
                             p.equipeExterieurId(), new VersionReglementRef(p.reglementId(), p.versionReglement()),
-                            env.occurredAt()));
+                            env.occurredAt(), null));
                 }
                 case "SanctionAppliquee" -> {
                     var p = json.treeToValue(env.payload(), SanctionAppliqueeV1.class);
@@ -65,6 +76,15 @@ public class ArbitrageEventsListener {
                 case "FeuilleDeMatchCloturee" -> {
                     var p = json.treeToValue(env.payload(), FeuilleDeMatchClotureeV1.class);
                     suspensions.feuilleCloturee(p.matchId(), "NORMALE".equals(p.motifFin()), env.occurredAt());
+                }
+                case "ReserveFormulee" -> {
+                    var p = json.treeToValue(env.payload(), ReserveFormuleeV1.class);
+                    suspensions.reserveFormulee(new ReserveDeMatch(p.reserveId(), p.matchId(), p.equipeId(),
+                            "TECHNIQUE".equals(p.typeReserve())));
+                }
+                case "RapportDeMatchDepose" -> {
+                    var p = json.treeToValue(env.payload(), RapportDeMatchDeposeV1.class);
+                    dossiers.ouvrirSurRapport(p.matchId(), env.actorId(), p.texte(), env.occurredAt());
                 }
                 default -> { } // not used here
             }

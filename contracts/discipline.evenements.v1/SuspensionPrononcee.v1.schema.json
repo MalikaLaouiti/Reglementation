@@ -40,7 +40,8 @@
       "type": "string",
       "enum": [
         "EXCLUSION",
-        "CUMUL_AVERTISSEMENTS"
+        "CUMUL_AVERTISSEMENTS",
+        "DECISION"
       ]
     },
     "matchsPrononces": {

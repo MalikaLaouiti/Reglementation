@@ -43,7 +43,8 @@ public class SecurityConfig {
         return http
                 .csrf(c -> c.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .anonymous(a -> a.principal(utilisateur).authorities("ROLE_ADMINISTRATION"))
+                .anonymous(a -> a.principal(utilisateur).authorities("ROLE_JOUEUR",
+                        "ROLE_CAPITAINE", "ROLE_ENTRAINEUR", "ROLE_ARBITRE", "ROLE_ADMINISTRATION"))
                 .authorizeHttpRequests(a -> a.anyRequest().permitAll())
                 .build();
     }

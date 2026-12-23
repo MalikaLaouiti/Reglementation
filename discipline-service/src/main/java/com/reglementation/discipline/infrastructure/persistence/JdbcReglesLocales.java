@@ -12,6 +12,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.reglementation.discipline.domain.port.ReglesLocales;
+import com.reglementation.discipline.domain.regles.Delais;
 import com.reglementation.discipline.domain.regles.ReglesDisciplinaires;
 import com.reglementation.discipline.domain.regles.VersionReglementRef;
 
@@ -49,8 +50,11 @@ public class JdbcReglesLocales implements ReglesLocales {
             c.path("bareme").forEach(l -> matchs.merge(l.path("codeSanction").asText(),
                     l.path("matchsSuspension").asInt(), Math::min));
             var cumul = c.path("cumulAvertissements");
+            var delais = c.path("delais");
             return new ReglesDisciplinaires(Map.copyOf(matchs), cumul.path("seuil").asInt(),
-                    cumul.path("matchsSuspension").asInt());
+                    cumul.path("matchsSuspension").asInt(),
+                    new Delais(delais.path("confirmationReserveJoursOuvres").asInt(),
+                            delais.path("reclamationJoursOuvres").asInt(), delais.path("appelJours").asInt()));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Copie locale du règlement illisible", e);
         }

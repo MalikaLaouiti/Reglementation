@@ -17,7 +17,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
+import com.reglementation.discipline.domain.dossier.CibleContestee;
+import com.reglementation.discipline.domain.dossier.Deposant;
+import com.reglementation.discipline.domain.dossier.DossierDeReclamation;
+import com.reglementation.discipline.domain.dossier.EffetDecide;
+import com.reglementation.discipline.domain.dossier.RoleDeposant;
+import com.reglementation.discipline.domain.dossier.TypeCible;
+import com.reglementation.discipline.domain.dossier.TypeDossier;
+import com.reglementation.discipline.domain.dossier.TypeEffet;
+import com.reglementation.discipline.domain.dossier.Verdict;
 import com.reglementation.discipline.domain.event.DomainEvent;
+import com.reglementation.discipline.domain.match.MatchJoue;
+import com.reglementation.discipline.domain.regles.VersionReglementRef;
 import com.reglementation.discipline.domain.suspension.MotifSuspension;
 import com.reglementation.discipline.domain.suspension.Suspension;
 
@@ -39,6 +50,7 @@ class EvenementsDisciplineContractTest {
         var annulee = suspension();
         annulee.annuler("Appel accepté", T);
         evenements.addAll(annulee.pullEvents());
+        evenements.addAll(dossiers());
 
         var types = new TreeSet<String>();
         for (var e : evenements) {
@@ -51,6 +63,26 @@ class EvenementsDisciplineContractTest {
             assertThat(types).isEqualTo(fichiers.map(p -> p.getFileName().toString().replace(".v1.schema.json", ""))
                     .collect(Collectors.toCollection(TreeSet::new)));
         }
+    }
+
+    /** One dossier with every optional field empty, one upheld appeal, one suspension. */
+    private static ArrayList<DomainEvent> dossiers() {
+        UUID club = UUID.randomUUID(), adversaire = UUID.randomUUID();
+        var match = new MatchJoue(UUID.randomUUID(), UUID.randomUUID(), club, adversaire,
+                new VersionReglementRef(UUID.randomUUID(), 1), T, T);
+        var appel = DossierDeReclamation.deposer(new Deposant("u1", RoleDeposant.ENTRAINEUR, club), match,
+                TypeDossier.APPEL_SANCTION, new CibleContestee(TypeCible.SANCTION, UUID.randomUUID()), "motif",
+                T.plusSeconds(60), T);
+        appel.instruire();
+        appel.decider(Verdict.FONDEE, new EffetDecide(TypeEffet.ANNULER_SANCTION, null, null, null), "motif", "c1",
+                match, T, T);
+        var rapport = DossierDeReclamation.ouvrirSurRapport(null, match, "Incident", T);
+        rapport.instruire();
+        rapport.decider(Verdict.FONDEE, new EffetDecide(TypeEffet.SUSPENDRE, club, UUID.randomUUID(), 2), "motif", "c1",
+                match, T, T);
+        var evenements = new ArrayList<>(appel.pullEvents());
+        evenements.addAll(rapport.pullEvents());
+        return evenements;
     }
 
     private static Suspension suspension() {

@@ -3,6 +3,7 @@ package com.reglementation.discipline.infrastructure.persistence;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import com.reglementation.discipline.domain.match.MatchJoue;
+import com.reglementation.discipline.domain.match.ReserveDeMatch;
 import com.reglementation.discipline.domain.match.SanctionDeMatch;
 import com.reglementation.discipline.domain.port.FaitsDeMatch;
 import com.reglementation.discipline.domain.regles.VersionReglementRef;
@@ -41,7 +43,28 @@ class JdbcFaitsDeMatch implements FaitsDeMatch {
                 uuid(rs, "match_id"), uuid(rs, "competition_id"), uuid(rs, "equipe_domicile_id"),
                 uuid(rs, "equipe_exterieur_id"),
                 new VersionReglementRef(uuid(rs, "reglement_id"), rs.getInt("version_reglement")),
-                rs.getTimestamp("demarre_le").toInstant()), matchId).stream().findFirst();
+                rs.getTimestamp("demarre_le").toInstant(),
+                rs.getTimestamp("cloturee_le") == null ? null : rs.getTimestamp("cloturee_le").toInstant()),
+                matchId).stream().findFirst();
+    }
+
+    @Override
+    public void cloturer(UUID matchId, Instant le) {
+        jdbc.update("update match_joue set cloturee_le = ? where match_id = ?", Timestamp.from(le), matchId);
+    }
+
+    @Override
+    public void enregistrer(ReserveDeMatch r) {
+        jdbc.update("""
+                insert into reserve_de_match (reserve_id, match_id, equipe_id, technique) values (?, ?, ?, ?)
+                on conflict (reserve_id) do nothing""", r.reserveId(), r.matchId(), r.equipeId(), r.technique());
+    }
+
+    @Override
+    public Optional<ReserveDeMatch> reserve(UUID reserveId) {
+        return jdbc.query("select * from reserve_de_match where reserve_id = ?", (rs, i) -> new ReserveDeMatch(
+                uuid(rs, "reserve_id"), uuid(rs, "match_id"), uuid(rs, "equipe_id"), rs.getBoolean("technique")),
+                reserveId).stream().findFirst();
     }
 
     @Override
@@ -55,6 +78,12 @@ class JdbcFaitsDeMatch implements FaitsDeMatch {
     @Override
     public void annulerSanction(UUID sanctionId) {
         jdbc.update("update sanction_de_match set annulee = true where sanction_id = ?", sanctionId);
+    }
+
+    @Override
+    public Optional<SanctionDeMatch> sanctionActive(UUID sanctionId) {
+        return jdbc.query("select * from sanction_de_match where sanction_id = ? and not annulee",
+                JdbcFaitsDeMatch::sanction, sanctionId).stream().findFirst();
     }
 
     @Override
@@ -72,9 +101,7 @@ class JdbcFaitsDeMatch implements FaitsDeMatch {
                   and a.suspension_id is null
                   and not exists (select 1 from sanction_de_match e where e.match_id = a.match_id
                                   and e.personne_id = a.personne_id and e.code = ? and not e.annulee)""",
-                (rs, i) -> new SanctionDeMatch(uuid(rs, "sanction_id"), uuid(rs, "match_id"),
-                        uuid(rs, "competition_id"), uuid(rs, "equipe_id"), uuid(rs, "personne_id"),
-                        rs.getString("code")),
+                JdbcFaitsDeMatch::sanction,
                 personneId, competitionId, SanctionDeMatch.AVERTISSEMENT, SanctionDeMatch.EXCLUSION);
     }
 
@@ -94,6 +121,11 @@ class JdbcFaitsDeMatch implements FaitsDeMatch {
         return jdbc.queryForList("""
                 select suspension_id from sanction_de_match where sanction_id = ? and suspension_id is not null""",
                 UUID.class, sanctionId).stream().findFirst();
+    }
+
+    private static SanctionDeMatch sanction(ResultSet rs, int ligne) throws SQLException {
+        return new SanctionDeMatch(uuid(rs, "sanction_id"), uuid(rs, "match_id"), uuid(rs, "competition_id"),
+                uuid(rs, "equipe_id"), uuid(rs, "personne_id"), rs.getString("code"));
     }
 
     private static UUID uuid(ResultSet rs, String colonne) throws SQLException {

@@ -1,3 +1,3 @@
 package com.reglementation.discipline.domain.suspension;
 
-public enum MotifSuspension { EXCLUSION, CUMUL_AVERTISSEMENTS }
+public enum MotifSuspension { EXCLUSION, CUMUL_AVERTISSEMENTS, DECISION }

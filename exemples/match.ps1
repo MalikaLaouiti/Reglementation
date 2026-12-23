@@ -80,7 +80,7 @@ Appel Post "$f/coup-envoi" | Out-Null
 
 if ($Preparer) {
     ([ordered]@{
-        baseUrl = $Url; reglementId = $reglement.id; feuilleId = $feuille.id
+        baseUrl = $Url; reglementId = $reglement.id; feuilleId = $feuille.id; matchId = $match
         domicileId = $domicile; exterieurId = $exterieur
         capitaineDomicileId = $joueursDom[0]; joueurDomicileId = $joueursDom[9]
         capitaineExterieurId = $joueursExt[0]; joueurExterieurId = $joueursExt[9]

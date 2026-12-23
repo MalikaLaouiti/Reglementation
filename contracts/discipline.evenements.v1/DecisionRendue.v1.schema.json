@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DecisionRendue v1",
+  "description": "The disciplinary committee decided. When definitive is false, the club may still appeal. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "competitionId",
+    "typeDossier",
+    "instance",
+    "verdict",
+    "effet",
+    "definitive",
+    "cibleType",
+    "cibleId",
+    "motif",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "competitionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "typeDossier": {
+      "type": "string",
+      "enum": [
+        "RESERVE_QUALIFICATION",
+        "RESERVE_TECHNIQUE",
+        "RECLAMATION",
+        "APPEL_SANCTION",
+        "RAPPORT_ARBITRE"
+      ]
+    },
+    "instance": {
+      "type": "integer",
+      "enum": [
+        1,
+        2
+      ]
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "IRRECEVABLE",
+        "NON_FONDEE",
+        "FONDEE"
+      ]
+    },
+    "effet": {
+      "type": "string",
+      "enum": [
+        "AUCUN",
+        "ANNULER_SANCTION",
+        "SUSPENDRE",
+        "REJOUER_MATCH",
+        "FORFAIT"
+      ]
+    },
+    "definitive": {
+      "type": "boolean"
+    },
+    "cibleType": {
+      "type": "string",
+      "enum": [
+        "SANCTION",
+        "RESERVE",
+        "MATCH",
+        "EQUIPE",
+        "JOUEUR"
+      ]
+    },
+    "cibleId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeDeposanteId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "equipeSanctionneeId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "personneId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "matchsSuspension": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "motif": {
+      "type": "string"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

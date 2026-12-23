@@ -7,7 +7,7 @@ import java.util.Map;
  * suspension; the committee may set more in a decision.
  */
 public record ReglesDisciplinaires(Map<String, Integer> matchsParSanction, int seuilAvertissements,
-                                   int matchsPourCumul) {
+                                   int matchsPourCumul, Delais delais) {
 
     public int matchsPour(String codeSanction) {
         return matchsParSanction.getOrDefault(codeSanction, 0);
