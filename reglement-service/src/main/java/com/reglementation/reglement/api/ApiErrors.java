@@ -6,9 +6,9 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.reglementation.reglement.domain.EtatInvalideException;
-import com.reglementation.reglement.domain.IntrouvableException;
-import com.reglementation.reglement.domain.RegleMetierException;
+import com.reglementation.reglement.domain.commun.EtatInvalideException;
+import com.reglementation.reglement.domain.commun.IntrouvableException;
+import com.reglementation.reglement.domain.commun.RegleMetierException;
 
 /** Domain refusals as RFC 9457 problem details. */
 @RestControllerAdvice

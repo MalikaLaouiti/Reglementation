@@ -21,8 +21,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.reglementation.reglement.application.GererReglement;
-import com.reglementation.reglement.domain.EtatInvalideException;
-import com.reglementation.reglement.domain.Reglement;
+import com.reglementation.reglement.domain.commun.EtatInvalideException;
+import com.reglementation.reglement.domain.reglement.Reglement;
 import com.reglementation.reglement.infrastructure.security.SecurityConfig;
 
 @WebMvcTest(ReglementController.class)

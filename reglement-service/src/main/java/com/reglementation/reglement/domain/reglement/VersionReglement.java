@@ -1,8 +1,10 @@
-package com.reglementation.reglement.domain;
+package com.reglementation.reglement.domain.reglement;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+
+import com.reglementation.reglement.domain.contenu.ContenuReglement;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;

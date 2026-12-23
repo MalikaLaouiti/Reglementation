@@ -1,4 +1,4 @@
-package com.reglementation.reglement.domain;
+package com.reglementation.reglement.domain.reglement;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -8,6 +8,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.reglementation.reglement.domain.commun.AggregateRoot;
+import com.reglementation.reglement.domain.commun.EtatInvalideException;
+import com.reglementation.reglement.domain.commun.IntrouvableException;
+import com.reglementation.reglement.domain.commun.RegleMetierException;
+import com.reglementation.reglement.domain.contenu.ContenuReglement;
 import com.reglementation.reglement.domain.event.VersionReglementPubliee;
 
 import jakarta.persistence.CascadeType;

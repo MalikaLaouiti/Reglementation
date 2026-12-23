@@ -18,7 +18,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 import com.reglementation.reglement.application.GererReglement;
-import com.reglementation.reglement.domain.Football;
+import com.reglementation.reglement.domain.contenu.Football;
 
 /** Real PostgreSQL and Kafka; skipped without Docker. @Testcontainers first, see the kafka-event skill. */
 @Testcontainers(disabledWithoutDocker = true)

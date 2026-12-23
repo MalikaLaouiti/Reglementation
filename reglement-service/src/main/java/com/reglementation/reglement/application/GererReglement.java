@@ -7,11 +7,11 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.reglementation.reglement.domain.ContenuReglement;
-import com.reglementation.reglement.domain.IntrouvableException;
-import com.reglementation.reglement.domain.Reglement;
+import com.reglementation.reglement.domain.commun.IntrouvableException;
+import com.reglementation.reglement.domain.contenu.ContenuReglement;
 import com.reglementation.reglement.domain.port.EventPublisher;
 import com.reglementation.reglement.domain.port.ReglementRepository;
+import com.reglementation.reglement.domain.reglement.Reglement;
 
 /** Use cases of the rule author. Each method is one transaction on one Reglement. */
 @Service

@@ -1,4 +1,4 @@
-package com.reglementation.reglement.domain;
+package com.reglementation.reglement.domain.reglement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -8,9 +8,13 @@ import java.time.LocalDate;
 
 import org.junit.jupiter.api.Test;
 
-import com.reglementation.reglement.domain.ContenuReglement.Departage;
-import com.reglementation.reglement.domain.ContenuReglement.Format;
-import com.reglementation.reglement.domain.ContenuReglement.MethodeDepartage;
+import com.reglementation.reglement.domain.commun.EtatInvalideException;
+import com.reglementation.reglement.domain.commun.RegleMetierException;
+import com.reglementation.reglement.domain.contenu.ContenuReglement;
+import com.reglementation.reglement.domain.contenu.ContenuReglement.Departage;
+import com.reglementation.reglement.domain.contenu.ContenuReglement.Format;
+import com.reglementation.reglement.domain.contenu.ContenuReglement.MethodeDepartage;
+import com.reglementation.reglement.domain.contenu.Football;
 import com.reglementation.reglement.domain.event.VersionReglementPubliee;
 
 class ReglementTest {

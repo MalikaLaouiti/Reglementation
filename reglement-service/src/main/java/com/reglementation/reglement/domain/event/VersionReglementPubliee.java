@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import com.reglementation.reglement.domain.ContenuReglement;
+import com.reglementation.reglement.domain.contenu.ContenuReglement;
 
 /** Full content of a published version: consumers keep their own copy (README G-07, G-20). */
 public record VersionReglementPubliee(UUID aggregateId, String sport, String nom, int version, LocalDate dateEffet,

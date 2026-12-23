@@ -1,4 +1,4 @@
-package com.reglementation.reglement.domain;
+package com.reglementation.reglement.domain.commun;
 
 /** Unknown aggregate: 404. */
 public class IntrouvableException extends RuntimeException {

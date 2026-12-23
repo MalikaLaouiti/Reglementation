@@ -17,9 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.reglementation.reglement.application.GererReglement;
-import com.reglementation.reglement.domain.ContenuReglement;
-import com.reglementation.reglement.domain.Reglement;
-import com.reglementation.reglement.domain.VersionReglement;
+import com.reglementation.reglement.domain.contenu.ContenuReglement;
+import com.reglementation.reglement.domain.reglement.Reglement;
+import com.reglementation.reglement.domain.reglement.VersionReglement;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

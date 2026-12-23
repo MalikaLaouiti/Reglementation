@@ -15,7 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
-import com.reglementation.reglement.domain.Football;
+import com.reglementation.reglement.domain.contenu.Football;
 import com.reglementation.reglement.domain.event.VersionReglementPubliee;
 
 class VersionReglementPublieeContractTest {

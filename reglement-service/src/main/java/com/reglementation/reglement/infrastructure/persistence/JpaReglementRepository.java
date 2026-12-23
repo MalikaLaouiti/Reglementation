@@ -4,8 +4,8 @@ import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import com.reglementation.reglement.domain.Reglement;
 import com.reglementation.reglement.domain.port.ReglementRepository;
+import com.reglementation.reglement.domain.reglement.Reglement;
 
 interface JpaReglementRepository extends JpaRepository<Reglement, UUID>, ReglementRepository {
 }

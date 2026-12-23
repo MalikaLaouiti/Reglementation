@@ -1,4 +1,4 @@
-package com.reglementation.reglement.domain;
+package com.reglementation.reglement.domain.contenu;
 
 import java.util.ArrayList;
 import java.util.List;

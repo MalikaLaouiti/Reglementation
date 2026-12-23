@@ -1,8 +1,8 @@
-package com.reglementation.reglement.domain;
+package com.reglementation.reglement.domain.contenu;
 
 import java.util.List;
 
-import com.reglementation.reglement.domain.ContenuReglement.*;
+import com.reglementation.reglement.domain.contenu.ContenuReglement.*;
 
 /** A typical football regulation (IFAB Laws, FIFA Disciplinary Code), in league or cup format. */
 public final class Football {
