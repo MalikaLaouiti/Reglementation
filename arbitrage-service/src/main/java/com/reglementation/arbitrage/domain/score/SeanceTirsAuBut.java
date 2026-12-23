@@ -7,8 +7,12 @@ import java.util.UUID;
 
 import com.reglementation.arbitrage.domain.commun.RegleMetierException;
 
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Embeddable;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
@@ -24,7 +28,8 @@ public class SeanceTirsAuBut {
     /** ponytail: 5 kicks per team is fixed by Law 10; move it to ReglesDuMatch if another sport needs shoot-outs. */
     private static final int TIRS_PAR_EQUIPE = 5;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SELECT) // the score is part of every API answer, built after the transaction
     @JoinColumn(name = "feuille_id", nullable = false)
     @OrderBy("ordre") // the first kick tells which team starts each pair
     private List<TirAuBut> tirsAuBut = new ArrayList<>();

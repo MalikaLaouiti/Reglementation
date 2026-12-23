@@ -94,6 +94,17 @@ class FeuilleDeMatchPersistenceTest {
         assertThat(List.of(f.scoreDomicile(), f.scoreExterieur())).containsExactly(0, 1);
     }
 
+    /** The API builds its answer after the transaction (open-in-view is off). */
+    @Test
+    void le_score_se_lit_apres_la_transaction() {
+        var f = recharger();
+        f.enregistrerBut(ARBITRE, domicile, dom.get(9), 10, TypeBut.NORMAL, T);
+        f = recharger();
+        em.clear(); // detached, as in the controller
+
+        assertThat(List.of(f.scoreDomicile(), f.scoreExterieur(), f.tirsAuButReussis(domicile))).containsExactly(1, 0, 0);
+    }
+
     @Test
     void effectif_et_sanctions_gardent_leurs_regles() {
         var f = recharger();
