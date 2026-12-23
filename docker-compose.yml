@@ -75,7 +75,7 @@ services:
 
   reglement-service:
     build: ./reglement-service
-    profiles: [reglement, arbitrage, all]   # every business service needs the rules
+    profiles: [reglement, arbitrage, discipline, all]   # every business service needs the rules
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reglement_db
       SPRING_DATASOURCE_USERNAME: reglement
@@ -91,11 +91,28 @@ services:
 
   arbitrage-service:
     build: ./arbitrage-service
-    profiles: [arbitrage, all]
+    profiles: [arbitrage, discipline, all]
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/arbitrage_db
       SPRING_DATASOURCE_USERNAME: arbitrage
       SPRING_DATASOURCE_PASSWORD: ${ARBITRAGE_DB_PASSWORD:?set it in .env}
+      KAFKA_BOOTSTRAP: kafka:29092
+      EUREKA_URL: http://discovery-server:8761/eureka
+      AUTH_ISSUER_URI: ${AUTH_ISSUER_URI:?set it in .env}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE-sans-jwt}
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      discovery-server: { condition: service_started }
+    # no "ports": reached through the gateway only, so --scale works
+
+  discipline-service:
+    build: ./discipline-service
+    profiles: [discipline, all]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/discipline_db
+      SPRING_DATASOURCE_USERNAME: discipline
+      SPRING_DATASOURCE_PASSWORD: ${DISCIPLINE_DB_PASSWORD:?set it in .env}
       KAFKA_BOOTSTRAP: kafka:29092
       EUREKA_URL: http://discovery-server:8761/eureka
       AUTH_ISSUER_URI: ${AUTH_ISSUER_URI:?set it in .env}

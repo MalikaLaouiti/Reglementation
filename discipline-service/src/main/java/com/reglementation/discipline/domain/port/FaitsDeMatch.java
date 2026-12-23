@@ -1,0 +1,37 @@
+package com.reglementation.discipline.domain.port;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.reglementation.discipline.domain.match.MatchJoue;
+import com.reglementation.discipline.domain.match.SanctionDeMatch;
+
+/** Local copy of the match facts Discipline needs (fed by arbitrage-service's events). */
+public interface FaitsDeMatch {
+
+    void enregistrer(MatchJoue match);
+
+    Optional<MatchJoue> match(UUID matchId);
+
+    void enregistrer(SanctionDeMatch sanction);
+
+    void annulerSanction(UUID sanctionId);
+
+    /** People cautioned in this match, cancelled cautions left out. */
+    List<UUID> personnesAverties(UUID matchId);
+
+    /**
+     * Cautions that still count towards a suspension: not cancelled, not already used, and not from a match where
+     * the person was sent off (that match is punished by the sending-off).
+     */
+    List<SanctionDeMatch> avertissementsACompter(UUID personneId, UUID competitionId);
+
+    void rattacher(Collection<UUID> sanctionIds, UUID suspensionId);
+
+    /** The cautions of a cancelled suspension count again. */
+    void detacher(UUID suspensionId);
+
+    Optional<UUID> suspensionIssueDe(UUID sanctionId);
+}

@@ -9,7 +9,8 @@ Le système permet de :
 - rédiger et publier des règlements versionnés ;
 - tenir la feuille de match officielle : compositions, fautes, sanctions, remplacements, buts, VAR, prolongation et tirs au but ;
 - clôturer le match avec un score officiel et signé ;
-- contester une sanction ou un résultat, et suivre les suspensions (prévu) ;
+- suivre les suspensions des joueurs ;
+- contester une sanction ou un résultat (prévu) ;
 - notifier les personnes concernées (prévu).
 
 Chaque match est lié à la version exacte du règlement en vigueur à l'ouverture de sa feuille. On peut donc toujours prouver quelles règles ont été appliquées.
@@ -24,7 +25,7 @@ La plateforme fournit l'authentification, les joueurs et les arbitres. Le décou
 | `api-gateway` | Point d'entrée unique | 8080 | Développé |
 | `reglement-service` | Règlements et versions | 8081 | Développé |
 | `arbitrage-service` | Feuille de match et score | 8082 | Développé |
-| `discipline-service` | Réclamations, décisions et suspensions | 8084 | Prévu |
+| `discipline-service` | Réclamations, décisions et suspensions | 8084 | En cours : suspensions |
 | `notification-service` | Emails aux personnes concernées | 8085 | Prévu |
 
 ## Technologies
@@ -46,20 +47,22 @@ flowchart LR
     client[Client] -->|REST + JWT| gw[api-gateway]
     gw --> reg[reglement-service]
     gw --> arb[arbitrage-service]
-    gw -.-> dis[discipline-service<br/>prévu]
+    gw --> dis[discipline-service]
     gw <-.->|adresses des services| eur[discovery-server]
     reg --> rdb[(reglement_db)]
     arb --> adb[(arbitrage_db)]
     reg -->|versions publiées| k{{Kafka}}
     k -->|règles, arbitres, joueurs| arb
     arb -->|événements du match| k
-    k -.-> dis
+    k -->|règles et faits du match| dis
+    dis -->|suspensions| k
+    dis --> ddb[(discipline_db)]
     k -.-> notif[notification-service<br/>prévu]
 ```
 
 ### Gateway, Eureka et load balancing
 
-Le client n'appelle que `api-gateway`. Les services s'enregistrent dans Eureka, et la gateway route `/reglement/**` et `/arbitrage/**` vers des adresses `lb://`. Les requêtes sont ainsi réparties entre les instances d'un même service.
+Le client n'appelle que `api-gateway`. Les services s'enregistrent dans Eureka, et la gateway route `/reglement/**`, `/arbitrage/**` et `/discipline/**` vers des adresses `lb://`. Les requêtes sont ainsi réparties entre les instances d'un même service.
 
 La gateway ajoute aussi un `X-Correlation-Id` à chaque requête. Cet identifiant est repris dans les événements Kafka pour suivre une action de bout en bout.
 
@@ -71,6 +74,7 @@ Les services métier ne s'appellent pas entre eux : ils échangent des événeme
 | --- | --- | --- |
 | `reglement.evenements.v1` | `reglement-service` | Versions publiées (topic compacté) |
 | `arbitrage.evenements.v1` | `arbitrage-service` | Faits du match, avec `matchId` comme clé pour garder leur ordre |
+| `discipline.evenements.v1` | `discipline-service` | Suspensions prononcées, purgées ou annulées |
 
 - **Contrats :** chaque événement a un schéma JSON dans `contracts/`, vérifié par des tests.
 - **Transactional outbox :** l'événement est enregistré dans la même transaction que la donnée métier, puis envoyé à Kafka par un relais.
@@ -107,9 +111,9 @@ Docker Compose lance Kafka, PostgreSQL et les services :
 copy .env.example .env    # la première fois, puis renseigner les valeurs
 
 # Créer les jars, copiés ensuite dans les images
-foreach ($s in 'discovery-server','api-gateway','reglement-service','arbitrage-service') { Push-Location $s; .\mvnw.cmd -q package -DskipTests; Pop-Location }
+foreach ($s in 'discovery-server','api-gateway','reglement-service','arbitrage-service','discipline-service') { Push-Location $s; .\mvnw.cmd -q package -DskipTests; Pop-Location }
 
-docker compose --profile arbitrage up --build -d
+docker compose --profile discipline up --build -d
 ```
 
 Ajouter `--scale arbitrage-service=2` pour essayer le load balancing.
@@ -121,7 +125,7 @@ Les ports ne sont ouverts que sur la machine locale. Parmi les services, seule l
 Pour développer, seuls Kafka, PostgreSQL et Kafka UI restent dans Docker. Le script `lancer.ps1` démarre un service avec Maven : il lit les mots de passe dans `.env`, règle les ports et active le profil `sans-jwt`.
 
 ```powershell
-docker compose --profile arbitrage down    # arrêter d'abord les services lancés par Docker
+docker compose --profile discipline down    # arrêter d'abord les services lancés par Docker
 docker compose up -d kafka postgres kafka-ui
 ```
 
@@ -131,6 +135,7 @@ Lancer ensuite chaque service dans son propre terminal, dans cet ordre :
 powershell -ExecutionPolicy Bypass -File lancer.ps1 discovery-server
 powershell -ExecutionPolicy Bypass -File lancer.ps1 reglement-service
 powershell -ExecutionPolicy Bypass -File lancer.ps1 arbitrage-service
+powershell -ExecutionPolicy Bypass -File lancer.ps1 discipline-service
 powershell -ExecutionPolicy Bypass -File lancer.ps1 api-gateway
 ```
 
@@ -140,6 +145,7 @@ powershell -ExecutionPolicy Bypass -File lancer.ps1 api-gateway
 | `api-gateway` | 18085 |
 | `reglement-service` | 18081 |
 | `arbitrage-service` | 18082 |
+| `discipline-service` | 18084 |
 
 Après une modification du code, `Ctrl + C` puis la même commande relance le service.
 
@@ -230,7 +236,15 @@ Créer dans Postman des variables avec les noms affichés (`feuilleId`, `domicil
 | POST | `/cloture` | `{"capitaineDomicileId":"{{capitaineDomicileId}}","capitaineExterieurId":"{{capitaineExterieurId}}"}` |
 | POST | `/rapport` | `{"texte":"Rien à signaler"}` |
 
-#### 4. Erreurs à provoquer
+#### 4. Suspensions (`discipline-service`)
+
+| Méthode | URL | Action |
+| --- | --- | --- |
+| GET | `/discipline/suspensions?joueurId={joueurId}` | Suspensions en cours d'un joueur |
+
+Une exclusion suspend le joueur tout de suite, selon le barème du règlement. Les avertissements sont additionnés à la clôture de la feuille. Chaque match suivant de l'équipe, dans la même compétition, purge un match ; un match arrêté ne compte pas.
+
+#### 5. Erreurs à provoquer
 
 | Action | Réponse attendue |
 | --- | --- |

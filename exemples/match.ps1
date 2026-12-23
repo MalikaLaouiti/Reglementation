@@ -114,5 +114,6 @@ Write-Host '7. Evenements publies dans Kafka pour ce match'
 $ErrorActionPreference = 'Continue'        # le consommateur ecrit son message de fin sur stderr
 docker compose exec -T kafka sh -c '/opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:29092 --topic arbitrage.evenements.v1 --from-beginning --timeout-ms 8000 2>/dev/null' |
     Where-Object { $_ -match $match } | ForEach-Object { "   $(($_ | ConvertFrom-Json).type)" }
+Write-Host "Joueur exclu, a verifier avec discipline-service : GET $Url/discipline/suspensions?joueurId=$($joueursDom[3])"
 Write-Host 'OK : match complet, score 2-1' -ForegroundColor Green
 exit 0

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SuspensionAnnulee v1",
+  "description": "The sanction behind the suspension was cancelled. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "competitionId",
+    "equipeId",
+    "personneId",
+    "motif",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Match of the sanction"
+    },
+    "competitionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "personneId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "motif": {
+      "type": "string"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

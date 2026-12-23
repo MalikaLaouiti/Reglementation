@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SuspensionPurgee v1",
+  "description": "All matches of the suspension are served. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "competitionId",
+    "equipeId",
+    "personneId",
+    "dernierMatchId",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Match of the sanction"
+    },
+    "competitionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "personneId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "dernierMatchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

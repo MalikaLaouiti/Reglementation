@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SuspensionPrononcee v1",
+  "description": "A person must miss the next matches of their team in this competition. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "competitionId",
+    "equipeId",
+    "personneId",
+    "motif",
+    "matchsPrononces",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Match of the sanction"
+    },
+    "competitionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "personneId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "motif": {
+      "type": "string",
+      "enum": [
+        "EXCLUSION",
+        "CUMUL_AVERTISSEMENTS"
+      ]
+    },
+    "matchsPrononces": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
