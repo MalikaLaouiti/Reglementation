@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FeuilleDeMatchCloturee v1",
+  "description": "Sheet signed by the referee and both captains: its score is the official score. Starts the claim deadlines and counts served suspensions. Shoot-out goals are apart; vainqueurId is null for a draw or an abandoned match. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "competitionId",
+    "equipeDomicileId",
+    "equipeExterieurId",
+    "motifFin",
+    "scoreDomicile",
+    "scoreExterieur",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "competitionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeDomicileId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeExterieurId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "motifFin": {
+      "enum": [
+        "NORMALE",
+        "ARRET"
+      ]
+    },
+    "scoreDomicile": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "scoreExterieur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "tirsAuButDomicile": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "tirsAuButExterieur": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "vainqueurId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

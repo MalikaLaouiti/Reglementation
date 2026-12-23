@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RemplacementEffectue v1",
+  "description": "A substitution: the entering player has now taken part in the match. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "equipeId",
+    "sortantId",
+    "entrantId",
+    "minute",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sortantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "entrantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "minute": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

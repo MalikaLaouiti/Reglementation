@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PeriodeTerminee v1",
+  "description": "End of a period; finDePhase on the last period of regulation time or extra time. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "phase",
+    "periode",
+    "finDePhase",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "phase": {
+      "enum": [
+        "REGLEMENTAIRE",
+        "PROLONGATION"
+      ]
+    },
+    "periode": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "finDePhase": {
+      "type": "boolean"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

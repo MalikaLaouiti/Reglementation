@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ButEnregistre v1",
+  "description": "A goal awarded by the referee, with the score after it. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "butId",
+    "equipeCrediteeId",
+    "buteurId",
+    "minute",
+    "typeBut",
+    "phase",
+    "scoreDomicile",
+    "scoreExterieur",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "butId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeCrediteeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "buteurId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "minute": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "typeBut": {
+      "enum": [
+        "NORMAL",
+        "PENALTY",
+        "CONTRE_SON_CAMP"
+      ]
+    },
+    "phase": {
+      "enum": [
+        "REGLEMENTAIRE",
+        "PROLONGATION"
+      ]
+    },
+    "scoreDomicile": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "scoreExterieur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

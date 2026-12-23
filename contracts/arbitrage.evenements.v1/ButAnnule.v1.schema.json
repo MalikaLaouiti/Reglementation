@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ButAnnule v1",
+  "description": "A goal cancelled before the restart or after a VAR review, with the score after it. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "butId",
+    "scoreDomicile",
+    "scoreExterieur",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "butId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "motif": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scoreDomicile": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "scoreExterieur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

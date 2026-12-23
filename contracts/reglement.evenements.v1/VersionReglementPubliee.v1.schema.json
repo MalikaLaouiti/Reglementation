@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VersionReglementPubliee v1",
+  "description": "A regulation version was published. Full, immutable content: consumers keep their own copy. Compacted topic, key reglementId:version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["aggregateId", "sport", "nom", "version", "dateEffet", "contenu", "occurredAt"],
+  "properties": {
+    "aggregateId": { "type": "string", "format": "uuid", "description": "reglementId" },
+    "sport": { "type": "string" },
+    "nom": { "type": "string" },
+    "version": { "type": "integer", "minimum": 1 },
+    "dateEffet": { "type": "string", "format": "date" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "matchId": { "type": "null" },
+    "contenu": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["structure", "modeleScore", "format", "departage", "decisionsDeJeu", "sanctions",
+                   "avertissementsPourExclusion", "bareme", "cumulAvertissements", "varUtilisee",
+                   "scoreForfait", "delais", "regles"],
+      "properties": {
+        "structure": {
+          "type": "object", "additionalProperties": false,
+          "required": ["nombrePeriodes", "dureePeriodeMinutes", "joueursSurTerrain", "joueursMinimum",
+                       "remplacantsInscritsMax", "remplacementsMax", "retourRemplacementAutorise"],
+          "properties": {
+            "nombrePeriodes": { "type": "integer", "minimum": 1 },
+            "dureePeriodeMinutes": { "type": "integer", "minimum": 1 },
+            "joueursSurTerrain": { "type": "integer", "minimum": 1 },
+            "joueursMinimum": { "type": "integer", "minimum": 1 },
+            "remplacantsInscritsMax": { "type": "integer", "minimum": 0 },
+            "remplacementsMax": { "type": "integer", "minimum": 0 },
+            "retourRemplacementAutorise": { "type": "boolean" }
+          }
+        },
+        "modeleScore": { "enum": ["BUTS"] },
+        "format": { "enum": ["CHAMPIONNAT", "COUPE"] },
+        "departage": {
+          "type": "object", "additionalProperties": false,
+          "required": ["methode", "nombrePeriodesProlongation", "dureePeriodeProlongationMinutes"],
+          "properties": {
+            "methode": { "enum": ["AUCUNE", "PROLONGATION_PUIS_TIRS_AU_BUT", "TIRS_AU_BUT"] },
+            "nombrePeriodesProlongation": { "type": "integer", "minimum": 0 },
+            "dureePeriodeProlongationMinutes": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "decisionsDeJeu": { "type": "array", "items": { "$ref": "#/$defs/codeLibelle" } },
+        "sanctions": { "type": "array", "items": { "$ref": "#/$defs/codeLibelle" } },
+        "avertissementsPourExclusion": { "type": "integer", "minimum": 1 },
+        "bareme": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["codeSanction", "motif", "matchsSuspension"],
+            "properties": {
+              "codeSanction": { "type": "string" },
+              "motif": { "type": "string" },
+              "matchsSuspension": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "cumulAvertissements": {
+          "type": "object", "additionalProperties": false,
+          "required": ["seuil", "matchsSuspension"],
+          "properties": {
+            "seuil": { "type": "integer", "minimum": 1 },
+            "matchsSuspension": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "varUtilisee": { "type": "boolean" },
+        "scoreForfait": {
+          "type": "object", "additionalProperties": false,
+          "required": ["vainqueur", "perdant"],
+          "properties": {
+            "vainqueur": { "type": "integer", "minimum": 0 },
+            "perdant": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "delais": {
+          "type": "object", "additionalProperties": false,
+          "required": ["confirmationReserveJoursOuvres", "reclamationJoursOuvres", "appelJours"],
+          "properties": {
+            "confirmationReserveJoursOuvres": { "type": "integer", "minimum": 1 },
+            "reclamationJoursOuvres": { "type": "integer", "minimum": 1 },
+            "appelJours": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "regles": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "article", "libelle", "modalite"],
+            "properties": {
+              "id": { "type": "string" },
+              "article": { "type": "string" },
+              "libelle": { "type": "string" },
+              "modalite": { "enum": ["OBLIGATION", "INTERDICTION", "AUTORISATION"] }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "codeLibelle": {
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "libelle"],
+      "properties": { "code": { "type": "string" }, "libelle": { "type": "string" } }
+    }
+  }
+}

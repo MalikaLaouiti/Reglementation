@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Event envelope",
+  "description": "Every message on every Réglementation topic. The payload is described by contracts/<topic>/<type>.v<schemaVersion>.schema.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "type", "schemaVersion", "occurredAt", "producer", "aggregateId", "correlationId", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid", "description": "Unique id; consumers deduplicate on it" },
+    "type": { "type": "string", "description": "Past-tense business fact (MatchDemarre) or imperative saga command" },
+    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "producer": { "type": "string", "description": "spring.application.name of the producing service" },
+    "aggregateId": { "type": "string", "format": "uuid" },
+    "matchId": { "type": ["string", "null"], "format": "uuid", "description": "Also the Kafka key for match-related topics" },
+    "correlationId": { "type": "string", "format": "uuid", "description": "One business flow across services" },
+    "causationId": { "type": ["string", "null"], "format": "uuid", "description": "eventId of the message that caused this one" },
+    "actorId": { "type": ["string", "null"], "description": "JWT subject of the person who acted" },
+    "payload": { "type": "object" }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MatchDemarre v1",
+  "description": "Kick-off given. Pins the rule version every service applies to this match (README G-16). Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "competitionId",
+    "equipeDomicileId",
+    "equipeExterieurId",
+    "reglementId",
+    "versionReglement",
+    "arbitreId",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "competitionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeDomicileId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeExterieurId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reglementId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "versionReglement": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "arbitreId": {
+      "type": "string"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

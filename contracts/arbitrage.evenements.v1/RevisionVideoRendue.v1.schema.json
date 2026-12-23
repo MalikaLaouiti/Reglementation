@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RevisionVideoRendue v1",
+  "description": "The referee's final decision after a VAR review (the VAR only recommends). Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "revisionId",
+    "typeRevision",
+    "decision",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "revisionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "typeRevision": {
+      "enum": [
+        "BUT",
+        "PENALTY",
+        "CARTON_ROUGE_DIRECT",
+        "ERREUR_IDENTITE"
+      ]
+    },
+    "cibleId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "decision": {
+      "enum": [
+        "CONFIRMEE",
+        "INFIRMEE"
+      ]
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

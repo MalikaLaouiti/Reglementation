@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SanctionAppliquee v1",
+  "description": "A caution or sending-off decided by the referee. Discipline derives suspensions from it. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "competitionId",
+    "sanctionId",
+    "equipeId",
+    "personneId",
+    "codeSanction",
+    "minute",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "competitionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sanctionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "personneId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "codeSanction": {
+      "type": "string"
+    },
+    "fauteId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "minute": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "motif": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

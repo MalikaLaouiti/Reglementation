@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FauteSifflee v1",
+  "description": "A foul and its game decision (Law 12), also when advantage is played. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "fauteId",
+    "equipeId",
+    "auteurId",
+    "minute",
+    "codeDecision",
+    "avantage",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "fauteId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "auteurId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "minute": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "codeDecision": {
+      "type": "string"
+    },
+    "avantage": {
+      "type": "boolean"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

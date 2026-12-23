@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReserveFormulee v1",
+  "description": "A captain's reserve written on the sheet; the club confirms it within the regulation deadline or it lapses. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "reserveId",
+    "typeReserve",
+    "capitaineId",
+    "equipeId",
+    "equipeViseeId",
+    "texte",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reserveId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "typeReserve": {
+      "enum": [
+        "QUALIFICATION_PARTICIPATION",
+        "TECHNIQUE"
+      ]
+    },
+    "capitaineId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "equipeViseeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "texte": {
+      "type": "string"
+    },
+    "minute": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SanctionAnnulee v1",
+  "description": "A sanction cancelled after a VAR review or a disciplinary decision. Key: matchId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "aggregateId",
+    "matchId",
+    "competitionId",
+    "sanctionId",
+    "personneId",
+    "codeSanction",
+    "occurredAt"
+  ],
+  "properties": {
+    "aggregateId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "matchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "competitionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "sanctionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "personneId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "codeSanction": {
+      "type": "string"
+    },
+    "motif": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
