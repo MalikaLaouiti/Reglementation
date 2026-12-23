@@ -1,0 +1,158 @@
+package com.reglementation.arbitrage;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.kafka.KafkaContainer;
+
+import com.reglementation.arbitrage.application.ArbitrerMatch;
+import com.reglementation.arbitrage.application.PreparerMatch;
+import com.reglementation.arbitrage.domain.AccesRefuseException;
+import com.reglementation.arbitrage.domain.RegleMetierException;
+import com.reglementation.arbitrage.domain.VersionReglementRef;
+import com.reglementation.arbitrage.infrastructure.messaging.ArbitreEventsListener;
+import com.reglementation.arbitrage.infrastructure.messaging.JoueursEventsListener;
+import com.reglementation.arbitrage.infrastructure.messaging.ReglementEventsListener;
+
+/**
+ * Real PostgreSQL and Kafka; skipped (not failed) without Docker.
+ * @Testcontainers first, so containers stop after the Spring context (see the kafka-event skill).
+ */
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest(properties = "eureka.client.enabled=false")
+@DirtiesContext
+class MessagingIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
+
+    @Container
+    @ServiceConnection
+    static KafkaContainer kafka = new KafkaContainer("apache/kafka:4.3.2");
+
+    @Autowired
+    ArbitreEventsListener arbitres;
+    @Autowired
+    JoueursEventsListener joueurs;
+    @Autowired
+    ReglementEventsListener reglements;
+    @Autowired
+    PreparerMatch preparer;
+    @Autowired
+    ArbitrerMatch arbitrer;
+    @Autowired
+    JdbcTemplate jdbc;
+
+    final UUID reglementId = UUID.randomUUID();
+    final UUID matchId = UUID.randomUUID();
+    final UUID domicile = UUID.randomUUID();
+    final UUID exterieur = UUID.randomUUID();
+    final List<UUID> tDom = IntStream.range(0, 11).mapToObj(i -> UUID.randomUUID()).toList();
+    final List<UUID> tExt = IntStream.range(0, 11).mapToObj(i -> UUID.randomUUID()).toList();
+
+    static String envelope(String type, UUID aggregateId, UUID matchId, String payload) {
+        return """
+                {"eventId":"%s","type":"%s","schemaVersion":1,"occurredAt":"2026-12-19T10:00:00Z",
+                 "producer":"test","aggregateId":"%s","matchId":%s,"correlationId":"%s","payload":%s}"""
+                .formatted(UUID.randomUUID(), type, aggregateId, matchId == null ? "null" : "\"" + matchId + "\"",
+                        UUID.randomUUID(), payload);
+    }
+
+    String versionPubliee() {
+        return envelope("VersionReglementPubliee", reglementId, null, """
+                {"aggregateId":"%s","version":1,"contenu":{
+                  "structure":{"nombrePeriodes":2,"dureePeriodeMinutes":45,"joueursSurTerrain":11,"joueursMinimum":7,
+                               "remplacantsInscritsMax":12,"remplacementsMax":5,"retourRemplacementAutorise":false},
+                  "modeleScore":"BUTS","format":"CHAMPIONNAT",
+                  "departage":{"methode":"AUCUNE","nombrePeriodesProlongation":0,"dureePeriodeProlongationMinutes":0},
+                  "decisionsDeJeu":[{"code":"COUP_FRANC_DIRECT","libelle":"Coup franc direct"}],
+                  "sanctions":[{"code":"AVERTISSEMENT","libelle":"Jaune"},{"code":"EXCLUSION","libelle":"Rouge"}],
+                  "avertissementsPourExclusion":2,"varUtilisee":true}}""".formatted(reglementId));
+    }
+
+    void preparerProjections() throws Exception {
+        reglements.on(versionPubliee());
+        arbitres.on(envelope("ArbitreDesigne", UUID.randomUUID(), matchId,
+                "{\"matchId\":\"%s\",\"arbitreId\":\"arbitre-1\"}".formatted(matchId)));
+        joueurs.on(envelope("EntraineurAffecte", domicile, null,
+                "{\"entraineurId\":\"coach-dom\",\"equipeId\":\"%s\"}".formatted(domicile)));
+        joueurs.on(envelope("EntraineurAffecte", exterieur, null,
+                "{\"entraineurId\":\"coach-ext\",\"equipeId\":\"%s\"}".formatted(exterieur)));
+        for (var j : tDom) joueurs.on(envelope("LicenceValidee", j, null,
+                "{\"joueurId\":\"%s\",\"equipeId\":\"%s\"}".formatted(j, domicile)));
+        for (var j : tExt) joueurs.on(envelope("LicenceValidee", j, null,
+                "{\"joueurId\":\"%s\",\"equipeId\":\"%s\"}".formatted(j, exterieur)));
+    }
+
+    PreparerMatch.Ouverture ouverture(String arbitre) {
+        return new PreparerMatch.Ouverture(matchId, UUID.randomUUID(), domicile, exterieur,
+                new VersionReglementRef(reglementId, 1), arbitre);
+    }
+
+    @Test
+    void un_evenement_rejoue_n_est_pas_reapplique() throws Exception {
+        var licence = "{\"joueurId\":\"%s\",\"equipeId\":\"%s\"}".formatted(tDom.get(0), domicile);
+        var validee = envelope("LicenceValidee", tDom.get(0), null, licence);
+        joueurs.on(validee);
+        joueurs.on(envelope("LicenceRetiree", tDom.get(0), null, licence));
+
+        joueurs.on(validee); // redelivered by Kafka (at-least-once)
+
+        assertThat(jdbc.queryForObject("select count(*) from licence where joueur_id = ?", Integer.class, tDom.get(0)))
+                .as("the replay must not give the licence back").isZero();
+    }
+
+    @Test
+    void match_prepare_avec_les_projections_puis_coup_envoi_publie() throws Exception {
+        preparerProjections();
+        var feuille = preparer.ouvrir(ouverture("arbitre-1"));
+        preparer.deposerComposition(feuille.getId(), "coach-dom",
+                new PreparerMatch.Composition(domicile, tDom, List.of(), List.of(), tDom.get(0)));
+        preparer.deposerComposition(feuille.getId(), "coach-ext",
+                new PreparerMatch.Composition(exterieur, tExt, List.of(), List.of(), tExt.get(0)));
+
+        preparer.donnerCoupEnvoi(feuille.getId(), "arbitre-1");
+        arbitrer.appliquerSanction(feuille.getId(), "arbitre-1", domicile, tDom.get(2), "AVERTISSEMENT", null, 12, null);
+        arbitrer.appliquerSanction(feuille.getId(), "arbitre-1", domicile, tDom.get(2), "AVERTISSEMENT", null, 70, null);
+
+        assertThat(jdbc.queryForList("select payload->>'type' from outbox where message_key = ? order by seq",
+                String.class, matchId.toString())).containsExactly("CompositionDeposee", "CompositionDeposee",
+                "MatchDemarre", "SanctionAppliquee", "SanctionAppliquee", "SanctionAppliquee");
+        await().atMost(Duration.ofSeconds(15)).until(() -> jdbc.queryForObject(
+                "select bool_and(published_at is not null) from outbox where message_key = ?", Boolean.class,
+                matchId.toString()));
+    }
+
+    @Test
+    void refus_sans_designation_sans_version_ou_par_un_autre_entraineur() throws Exception {
+        preparerProjections();
+        assertThatThrownBy(() -> preparer.ouvrir(ouverture("arbitre-inconnu"))).isInstanceOf(AccesRefuseException.class);
+        assertThatThrownBy(() -> preparer.ouvrir(new PreparerMatch.Ouverture(matchId, UUID.randomUUID(), domicile,
+                exterieur, new VersionReglementRef(reglementId, 9), "arbitre-1"))).isInstanceOf(RegleMetierException.class);
+
+        var feuille = preparer.ouvrir(ouverture("arbitre-1"));
+        assertThatThrownBy(() -> preparer.deposerComposition(feuille.getId(), "coach-ext",
+                new PreparerMatch.Composition(domicile, tDom, List.of(), List.of(), tDom.get(0))))
+                .isInstanceOf(AccesRefuseException.class);
+        var nonLicencies = IntStream.range(0, 11).mapToObj(i -> UUID.randomUUID()).toList();
+        assertThatThrownBy(() -> preparer.deposerComposition(feuille.getId(), "coach-dom",
+                new PreparerMatch.Composition(domicile, nonLicencies, List.of(), List.of(), nonLicencies.get(0))))
+                .hasMessageContaining("licence");
+    }
+}
