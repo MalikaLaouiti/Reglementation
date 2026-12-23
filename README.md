@@ -55,7 +55,8 @@ flowchart LR
     k -->|règles, arbitres, joueurs| arb
     arb -->|événements du match| k
     k -->|règles et faits du match| dis
-    dis -->|suspensions| k
+    dis -->|suspensions, décisions| k
+    k -->|suspensions, décisions| arb
     dis --> ddb[(discipline_db)]
     k -.-> notif[notification-service<br/>prévu]
 ```
@@ -80,7 +81,7 @@ Les services métier ne s'appellent pas entre eux : ils échangent des événeme
 - **Transactional outbox :** l'événement est enregistré dans la même transaction que la donnée métier, puis envoyé à Kafka par un relais.
 - **Consommateur idempotent :** la table `processed_event` évite de traiter deux fois le même événement.
 - **Erreurs :** après 3 nouvelles tentatives, le message est placé dans un topic `.dlq`.
-- **Copies locales :** `arbitrage-service` conserve les règles, les désignations d'arbitres et les licences reçues. Il peut donc fonctionner même si `reglement-service` est arrêté.
+- **Copies locales :** `arbitrage-service` conserve les règles, les désignations d'arbitres, les licences et les suspensions reçues. Il peut donc fonctionner même si `reglement-service` est arrêté.
 
 ### PostgreSQL, JPA et Flyway
 
@@ -244,6 +245,12 @@ Créer dans Postman des variables avec les noms affichés (`feuilleId`, `domicil
 
 Une exclusion suspend le joueur tout de suite, selon le barème du règlement. Les avertissements sont additionnés à la clôture de la feuille. Chaque match suivant de l'équipe, dans la même compétition, purge un match ; un match arrêté ne compte pas.
 
+`arbitrage-service` reçoit ces suspensions et refuse (`422`) une composition qui contient une personne suspendue dans la compétition. Pour jouer un match, puis vérifier ce refus au match suivant :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File exemples/match.ps1 -Suspension
+```
+
 #### 5. Dossiers de réclamation (`discipline-service`)
 
 Un dossier passe par `DEPOSE` → `INSTRUIT` → `DECIDE` → `CLOS`. Il se dépose après la clôture de la feuille et avant la fin du délai fixé par le règlement.
@@ -278,7 +285,7 @@ Exemple : faire annuler un carton rouge. Sur la feuille préparée par `match.ps
 
 2. Instruire : `{ "note": "Vidéo et rapport étudiés" }`
 3. Décider : `{ "verdict": "FONDEE", "effet": "ANNULER_SANCTION", "motif": "Contact inexistant" }`
-4. `GET /discipline/suspensions?joueurId={{joueurDomicileId}}` renvoie une liste vide.
+4. `GET /discipline/suspensions?joueurId={{joueurDomicileId}}` renvoie une liste vide, et `arbitrage-service` marque la sanction annulée sur la feuille (événement `SanctionAnnulee`).
 
 Pour refuser : `{ "verdict": "NON_FONDEE", "motif": "..." }` (ou `IRRECEVABLE`). Le club peut alors faire appel avec `{ "role": "ENTRAINEUR", "equipeId": "{{domicileId}}", "texte": "..." }`.
 
@@ -291,6 +298,7 @@ Autres effets : `REJOUER_MATCH`, `FORFAIT` (avec `equipeId`), `SUSPENDRE` (avec 
 | Donner 2 avertissements au même joueur, puis le faire marquer | `422` : il est exclu |
 | Enregistrer un but après la fin du match | `409` |
 | Déposer un dossier avant la clôture, ou deux fois sur le même point | `409` |
+| Inscrire un joueur suspendu sur une composition | `422` |
 | Contester une sanction de l'équipe adverse | `422` |
 | Consulter un identifiant inconnu | `404` |
 | Créer un règlement sans `nom` | `400` |

@@ -1,8 +1,9 @@
 # Joue un match complet par la gateway, sans JWT (profil sans-jwt).
 # Avant : docker compose --profile arbitrage up --build -d
 # Les services Arbitres et Joueurs de la plateforme n'existent pas ici : le script publie leurs evenements dans Kafka.
+# Option -Suspension : ouvre ensuite le match suivant et verifie que le joueur exclu y est refuse (discipline-service lance).
 # Option -Preparer : s'arrete apres le coup d'envoi et affiche les identifiants a utiliser dans Postman.
-param([string]$Url = 'http://127.0.0.1:18085', [switch]$Preparer)
+param([string]$Url = 'http://127.0.0.1:18085', [switch]$Preparer, [switch]$Suspension)
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [Text.Encoding]::ASCII   # pas de BOM vers Kafka
 Set-Location (Split-Path $PSScriptRoot)    # docker compose a besoin de la racine du projet
@@ -35,7 +36,7 @@ function Evenement($type, $matchId, $payload) {
        producer = 'exemple'; aggregateId = Id; matchId = $matchId; correlationId = Id; payload = $payload } | ConvertTo-Json -Compress
 }
 
-$match = Id; $domicile = Id; $exterieur = Id
+$match = Id; $competition = Id; $domicile = Id; $exterieur = Id
 $joueursDom = 1..11 | ForEach-Object { Id }
 $joueursExt = 1..11 | ForEach-Object { Id }
 
@@ -70,7 +71,7 @@ Publier 'joueurs.evenements.v1' $effectifs
 
 Write-Host '3. Feuille de match : ouverture, compositions, coup d''envoi'
 $feuille = Attendre 'reception du reglement et de l''arbitre' { Appel Post '/arbitrage/feuilles' @{
-    matchId = $match; competitionId = (Id); equipeDomicileId = $domicile; equipeExterieurId = $exterieur
+    matchId = $match; competitionId = $competition; equipeDomicileId = $domicile; equipeExterieurId = $exterieur
     reglementId = $reglement.id; versionReglement = 1 } }
 $f = "/arbitrage/feuilles/$($feuille.id)"
 Attendre 'reception des licences' {
@@ -109,6 +110,21 @@ Appel Post "$f/fin-periode" | Out-Null
 $final = Appel Post "$f/cloture" @{ capitaineDomicileId = $joueursDom[0]; capitaineExterieurId = $joueursExt[0] }
 $final | Select-Object id, statut, scoreDomicile, scoreExterieur | Format-List
 if ($final.statut -ne 'CLOTUREE' -or $final.scoreDomicile -ne 2 -or $final.scoreExterieur -ne 1) { throw 'Resultat inattendu : 2-1 et CLOTUREE attendus' }
+
+if ($Suspension) {
+    Write-Host '6 bis. Match suivant : le joueur exclu doit etre refuse'
+    $suivant = Id
+    Publier 'arbitre.evenements.v1' (Evenement 'ArbitreDesigne' $suivant @{ matchId = $suivant; arbitreId = 'utilisateur-test' })
+    $feuille2 = Attendre 'reception de l''arbitre' { Appel Post '/arbitrage/feuilles' @{
+        matchId = $suivant; competitionId = $competition; equipeDomicileId = $domicile; equipeExterieurId = $exterieur
+        reglementId = $reglement.id; versionReglement = 1 } }
+    Attendre 'reception de la suspension' {
+        $refuse = $false
+        try { Appel Put "/arbitrage/feuilles/$($feuille2.id)/compositions/$domicile" @{ titulaires = $joueursDom; capitaineId = $joueursDom[0] } | Out-Null }
+        catch { if ("$_" -notmatch '422') { throw }; $refuse = $true }
+        if (-not $refuse) { throw 'Le joueur suspendu est accepte : discipline-service est-il lance ?' } }
+    Write-Host '   refuse (422)'
+}
 
 Write-Host '7. Evenements publies dans Kafka pour ce match'
 $ErrorActionPreference = 'Continue'        # le consommateur ecrit son message de fin sur stderr

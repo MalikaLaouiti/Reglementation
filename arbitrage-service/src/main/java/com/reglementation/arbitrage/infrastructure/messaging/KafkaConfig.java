@@ -44,10 +44,12 @@ class KafkaConfig {
     KafkaAdmin.NewTopics dlqsConsommees(@Value("${app.kafka.platform.arbitre-topic}") String arbitre,
                                         @Value("${app.kafka.platform.joueurs-topic}") String joueurs,
                                         @Value("${app.kafka.reglement-topic}") String reglement,
+                                        @Value("${app.kafka.discipline-topic}") String discipline,
                                         @Value("${app.kafka.partitions}") int partitions) {
         return new KafkaAdmin.NewTopics(
                 TopicBuilder.name(arbitre + ".dlq").partitions(partitions).replicas(1).build(),
                 TopicBuilder.name(joueurs + ".dlq").partitions(partitions).replicas(1).build(),
+                TopicBuilder.name(discipline + ".dlq").partitions(partitions).replicas(1).build(),
                 TopicBuilder.name(reglement + ".dlq").partitions(partitions).replicas(1).build());
     }
 }

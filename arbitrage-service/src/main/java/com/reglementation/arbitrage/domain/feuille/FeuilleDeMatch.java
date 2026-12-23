@@ -412,6 +412,15 @@ public class FeuilleDeMatch extends AggregateRoot {
         record(new RapportDeMatchDepose(id, matchId, competitionId, texte, maintenant));
     }
 
+    /**
+     * An appeal upheld by discipline-service. The sheet is closed: the sanction is marked cancelled, but the player
+     * did leave the pitch, so the team sheet and the score stay as they were.
+     */
+    public void annulerSanctionSurDecision(UUID sanctionId, String motif, Instant maintenant) {
+        exigerStatut(StatutFeuille.CLOTUREE, "annuler une sanction sur décision disciplinaire");
+        publierAnnulation(discipline.annuler(sanctionId), motif, maintenant);
+    }
+
     // ---------------------------------------------------------------- internals
 
     private void annulerSanction(UUID sanctionId, String motif, Instant maintenant) {
@@ -419,6 +428,10 @@ public class FeuilleDeMatch extends AggregateRoot {
         if (sanction.isExclusion()) {
             effectifs.reintegrer(sanction.getEquipeId(), sanction.getPersonneId(), sanction.isEtaitSurTerrain());
         }
+        publierAnnulation(sanction, motif, maintenant);
+    }
+
+    private void publierAnnulation(Sanction sanction, String motif, Instant maintenant) {
         record(new SanctionAnnulee(id, matchId, competitionId, sanction.getId(), sanction.getPersonneId(),
                 sanction.getCode(), motif, maintenant));
     }

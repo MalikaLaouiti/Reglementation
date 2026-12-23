@@ -21,11 +21,13 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
 import com.reglementation.arbitrage.application.ArbitrerMatch;
+import com.reglementation.arbitrage.application.CloturerMatch;
 import com.reglementation.arbitrage.application.PreparerMatch;
 import com.reglementation.arbitrage.domain.commun.AccesRefuseException;
 import com.reglementation.arbitrage.domain.commun.RegleMetierException;
 import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
 import com.reglementation.arbitrage.infrastructure.messaging.ArbitreEventsListener;
+import com.reglementation.arbitrage.infrastructure.messaging.DisciplineEventsListener;
 import com.reglementation.arbitrage.infrastructure.messaging.JoueursEventsListener;
 import com.reglementation.arbitrage.infrastructure.messaging.ReglementEventsListener;
 
@@ -52,6 +54,10 @@ class MessagingIntegrationTest {
     JoueursEventsListener joueurs;
     @Autowired
     ReglementEventsListener reglements;
+    @Autowired
+    DisciplineEventsListener discipline;
+    @Autowired
+    CloturerMatch cloturer;
     @Autowired
     PreparerMatch preparer;
     @Autowired
@@ -137,6 +143,49 @@ class MessagingIntegrationTest {
         await().atMost(Duration.ofSeconds(15)).until(() -> jdbc.queryForObject(
                 "select bool_and(published_at is not null) from outbox where message_key = ?", Boolean.class,
                 matchId.toString()));
+    }
+
+    @Test
+    void joueur_suspendu_refuse_puis_accepte_une_fois_la_suspension_purgee() throws Exception {
+        preparerProjections();
+        var feuille = preparer.ouvrir(ouverture("arbitre-1"));
+        var suspension = UUID.randomUUID();
+        var composition = new PreparerMatch.Composition(domicile, tDom, List.of(), List.of(), tDom.get(0));
+
+        discipline.on(suspensionPrononcee(UUID.randomUUID(), UUID.randomUUID())); // another competition
+        discipline.on(suspensionPrononcee(suspension, feuille.getCompetitionId()));
+        assertThatThrownBy(() -> preparer.deposerComposition(feuille.getId(), "coach-dom", composition))
+                .isInstanceOf(RegleMetierException.class).hasMessageContaining(tDom.get(4).toString());
+
+        discipline.on(envelope("SuspensionPurgee", suspension, UUID.randomUUID(), "{}"));
+        preparer.deposerComposition(feuille.getId(), "coach-dom", composition);
+    }
+
+    private String suspensionPrononcee(UUID id, UUID competitionId) {
+        return envelope("SuspensionPrononcee", id, UUID.randomUUID(),
+                "{\"competitionId\":\"%s\",\"personneId\":\"%s\"}".formatted(competitionId, tDom.get(4)));
+    }
+
+    @Test
+    void sanction_annulee_en_appel_corrige_la_feuille_et_le_publie() throws Exception {
+        preparerProjections();
+        var id = preparer.ouvrir(ouverture("arbitre-1")).getId();
+        preparer.deposerComposition(id, "coach-dom",
+                new PreparerMatch.Composition(domicile, tDom, List.of(), List.of(), tDom.get(0)));
+        preparer.deposerComposition(id, "coach-ext",
+                new PreparerMatch.Composition(exterieur, tExt, List.of(), List.of(), tExt.get(0)));
+        preparer.donnerCoupEnvoi(id, "arbitre-1");
+        var rouge = arbitrer.appliquerSanction(id, "arbitre-1", domicile, tDom.get(2), "EXCLUSION", null, 12, null);
+        arbitrer.terminerPeriode(id, "arbitre-1");
+        arbitrer.terminerPeriode(id, "arbitre-1");
+        cloturer.cloturer(id, "arbitre-1", tDom.get(0), tExt.get(0));
+
+        discipline.on(envelope("SanctionAnnuleeParDecision", UUID.randomUUID(), matchId,
+                "{\"matchId\":\"%s\",\"sanctionId\":\"%s\",\"motif\":\"Appel\"}".formatted(matchId, rouge)));
+
+        assertThat(jdbc.queryForObject("select annulee from sanction where id = ?", Boolean.class, rouge)).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from outbox where message_key = ? and payload->>'type' = ?",
+                Integer.class, matchId.toString(), "SanctionAnnulee")).isEqualTo(1);
     }
 
     @Test

@@ -370,6 +370,30 @@ class FeuilleDeMatchTest {
     }
 
     @Nested
+    class DecisionDisciplinaire {
+
+        @Test
+        void un_appel_accepte_annule_le_rouge_sur_la_feuille_cloturee() {
+            var f = matchEnCours(championnat);
+            var rouge = f.appliquerSanction(ARBITRE, domicile, titulairesDom.get(3), "EXCLUSION", null, 20, null,
+                    championnat, T);
+            assertThatThrownBy(() -> f.annulerSanctionSurDecision(rouge, "Appel accepté", T))
+                    .as("during the match only the referee decides").isInstanceOf(EtatInvalideException.class);
+            f.terminerPeriode(ARBITRE, championnat, T);
+            f.terminerPeriode(ARBITRE, championnat, T);
+            f.cloturer(ARBITRE, capitaineDom, capitaineExt, T);
+            f.pullEvents();
+
+            f.annulerSanctionSurDecision(rouge, "Appel accepté", T);
+
+            assertThat(events(f, SanctionAnnulee.class)).singleElement()
+                    .satisfies(e -> assertThat(e.sanctionId()).isEqualTo(rouge));
+            assertThat(f.getSanctions()).allMatch(s -> s.isAnnulee());
+            assertThat(f.getStatut()).isEqualTo(StatutFeuille.CLOTUREE);
+        }
+    }
+
+    @Nested
     class ReservesEtVar {
 
         @Test

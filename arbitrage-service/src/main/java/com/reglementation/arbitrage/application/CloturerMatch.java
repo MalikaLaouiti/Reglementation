@@ -35,4 +35,13 @@ public class CloturerMatch {
             return null;
         });
     }
+
+    /** Asked by discipline-service through its event, not by a user. */
+    @Transactional
+    public void annulerSanctionSurDecision(UUID matchId, UUID sanctionId, String motif) {
+        modification.modifierParMatch(matchId, (f, r) -> {
+            f.annulerSanctionSurDecision(sanctionId, motif, clock.instant());
+            return null;
+        });
+    }
 }

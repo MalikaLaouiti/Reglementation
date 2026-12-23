@@ -17,6 +17,7 @@ import com.reglementation.arbitrage.domain.port.EffectifsEquipes;
 import com.reglementation.arbitrage.domain.port.EventPublisher;
 import com.reglementation.arbitrage.domain.port.FeuilleDeMatchRepository;
 import com.reglementation.arbitrage.domain.port.ReglesLocales;
+import com.reglementation.arbitrage.domain.port.SuspensionsEnCours;
 import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
 
 /** Before the match: open the sheet, file the team sheets, kick-off. */
@@ -35,17 +36,19 @@ public class PreparerMatch {
     private final DesignationsArbitres designations;
     private final ReglesLocales regles;
     private final EffectifsEquipes effectifs;
+    private final SuspensionsEnCours suspensions;
     private final ModificationFeuille modification;
     private final EventPublisher events;
     private final Clock clock;
 
     public PreparerMatch(FeuilleDeMatchRepository feuilles, DesignationsArbitres designations, ReglesLocales regles,
-                         EffectifsEquipes effectifs, ModificationFeuille modification, EventPublisher events,
-                         Clock clock) {
+                         EffectifsEquipes effectifs, SuspensionsEnCours suspensions, ModificationFeuille modification,
+                         EventPublisher events, Clock clock) {
         this.feuilles = feuilles;
         this.designations = designations;
         this.regles = regles;
         this.effectifs = effectifs;
+        this.suspensions = suspensions;
         this.modification = modification;
         this.events = events;
         this.clock = clock;
@@ -69,7 +72,7 @@ public class PreparerMatch {
         return feuille;
     }
 
-    /** Only a coach of the team files its sheet, and only with players licensed for that team. */
+    /** Only a coach of the team files its sheet, and only with licensed players, and nobody suspended. */
     @Transactional
     public void deposerComposition(UUID feuilleId, String entraineurId, Composition c) {
         if (!effectifs.entraine(entraineurId, c.equipeId())) {
@@ -80,8 +83,13 @@ public class PreparerMatch {
         if (!nonLicencies.isEmpty()) {
             throw new RegleMetierException("Joueurs sans licence valide pour cette équipe : " + nonLicencies);
         }
-        // ponytail: suspended players are refused once discipline-service publishes suspensions (build step 4)
         modification.modifier(feuilleId, (f, r) -> {
+            var suspendus = suspensions.personnesSuspendues(f.getCompetitionId());
+            var refuses = Stream.of(c.titulaires(), c.remplacants(), c.officiels()).flatMap(List::stream)
+                    .filter(suspendus::contains).toList();
+            if (!refuses.isEmpty()) {
+                throw new RegleMetierException("Personnes suspendues dans cette compétition : " + refuses);
+            }
             f.deposerComposition(c.equipeId(), c.titulaires(), c.remplacants(), c.officiels(), c.capitaineId(), r,
                     clock.instant());
             return null;

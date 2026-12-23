@@ -43,6 +43,7 @@ app:
     topic: arbitrage.evenements.v1
     partitions: 6
     reglement-topic: reglement.evenements.v1
+    discipline-topic: discipline.evenements.v1
     platform:
       # Platform topics: names and payloads to confirm with their teams (README G-02, G-31).
       arbitre-topic: ${ARBITRE_TOPIC:arbitre.evenements.v1}
