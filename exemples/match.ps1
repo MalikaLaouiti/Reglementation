@@ -1,7 +1,7 @@
 # Joue un match complet par la gateway, sans JWT (profil sans-jwt).
 # Avant : docker compose --profile arbitrage up --build -d
 # Les services Arbitres et Joueurs de la plateforme n'existent pas ici : le script publie leurs evenements dans Kafka.
-param([string]$Url = 'http://127.0.0.1:8080')
+param([string]$Url = 'http://127.0.0.1:18080')
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [Text.Encoding]::ASCII   # pas de BOM vers Kafka
 Set-Location (Split-Path $PSScriptRoot)    # docker compose a besoin de la racine du projet

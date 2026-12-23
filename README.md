@@ -114,7 +114,7 @@ docker compose --profile arbitrage up --build -d
 
 Ajouter `--scale arbitrage-service=2` pour essayer le load balancing.
 
-Les ports ne sont ouverts que sur la machine locale. Parmi les services, seule la gateway est exposée : <http://127.0.0.1:8080>. Si un port est déjà utilisé, il se change dans `.env` (voir `.env.example`).
+Les ports ne sont ouverts que sur la machine locale. Parmi les services, seule la gateway est exposée : <http://127.0.0.1:18080>. Si un port est déjà utilisé, il se change dans `.env` (voir `.env.example`).
 
 ### Exemple
 
