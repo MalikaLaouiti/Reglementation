@@ -86,6 +86,8 @@ Chaque service a sa propre base et son propre utilisateur : aucun ne lit la base
 
 Les JWT sont émis par le service Auth de la plateforme (`AUTH_ISSUER_URI`). La gateway refuse les requêtes sans jeton valide. Chaque service vérifie de nouveau le jeton, puis les rôles contenus dans le claim `roles`.
 
+**Pour le moment, le JWT est désactivé dans Docker Compose** par le profil Spring `sans-jwt` : chaque appel est fait par `utilisateur-test`, qui a tous les rôles. Ce profil sert uniquement aux tests locaux. Pour réactiver le JWT, ajouter `SPRING_PROFILES_ACTIVE=` (vide) et un vrai `AUTH_ISSUER_URI` dans `.env`.
+
 ### Organisation du code
 
 Les services métier suivent une architecture hexagonale :
@@ -101,9 +103,23 @@ Les services métier suivent une architecture hexagonale :
 
 Docker Compose lance Kafka, PostgreSQL et les services :
 
-```bash
-cp .env.example .env    # puis renseigner les valeurs
-docker compose --profile all up --build --scale arbitrage-service=2
+```powershell
+copy .env.example .env    # la première fois, puis renseigner les valeurs
+
+# Créer les jars, copiés ensuite dans les images
+foreach ($s in 'discovery-server','api-gateway','reglement-service','arbitrage-service') { Push-Location $s; .\mvnw.cmd -q package -DskipTests; Pop-Location }
+
+docker compose --profile arbitrage up --build -d
 ```
 
-Seule la gateway est accessible depuis l'extérieur parmi les services : <http://localhost:8080>. Kafka et PostgreSQL sont aussi exposés pour le développement local.
+Ajouter `--scale arbitrage-service=2` pour essayer le load balancing.
+
+Les ports ne sont ouverts que sur la machine locale. Parmi les services, seule la gateway est exposée : <http://127.0.0.1:8080>. Si un port est déjà utilisé, il se change dans `.env` (voir `.env.example`).
+
+### Exemple
+
+Une fois les services lancés, ce script joue un match complet, de la publication du règlement à la clôture de la feuille :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File exemples/match.ps1
+```
