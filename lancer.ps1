@@ -1,0 +1,24 @@
+# Lance un service hors Docker, sans JWT (tests locaux). Kafka et PostgreSQL doivent tourner :
+#   docker compose up -d kafka postgres
+# Usage : powershell -ExecutionPolicy Bypass -File lancer.ps1 reglement-service
+param(
+    [Parameter(Mandatory)]
+    [ValidateSet('discovery-server', 'api-gateway', 'reglement-service', 'arbitrage-service')]
+    [string]$Service
+)
+$ErrorActionPreference = 'Stop'
+
+$config = @{ POSTGRES_PORT = '15432'; KAFKA_PORT = '19092'; GATEWAY_PORT = '18080' }   # memes valeurs que docker-compose.yml
+Get-Content "$PSScriptRoot\.env" | Where-Object { $_ -match '^\s*([A-Z_]+)=(.*)$' } | ForEach-Object { $config[$Matches[1]] = $Matches[2].Trim() }
+
+$env:SPRING_PROFILES_ACTIVE = 'sans-jwt'
+$env:KAFKA_BOOTSTRAP = "localhost:$($config.KAFKA_PORT)"
+if ($Service -eq 'api-gateway') { $env:SERVER_PORT = $config.GATEWAY_PORT }
+if ($Service -like '*-service') {
+    $nom = $Service -replace '-service$'
+    $env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:$($config.POSTGRES_PORT)/${nom}_db"
+    $env:SPRING_DATASOURCE_PASSWORD = $config["$($nom.ToUpper())_DB_PASSWORD"]
+}
+
+Set-Location "$PSScriptRoot\$Service"
+.\mvnw.cmd spring-boot:run
