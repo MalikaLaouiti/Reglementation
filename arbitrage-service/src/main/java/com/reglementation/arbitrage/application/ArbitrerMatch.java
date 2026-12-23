@@ -6,11 +6,11 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.reglementation.arbitrage.domain.DecisionRevision;
-import com.reglementation.arbitrage.domain.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.reserve.TypeReserve;
 import com.reglementation.arbitrage.domain.score.TypeBut;
-import com.reglementation.arbitrage.domain.TypeReserve;
-import com.reglementation.arbitrage.domain.TypeRevision;
+import com.reglementation.arbitrage.domain.video.DecisionRevision;
+import com.reglementation.arbitrage.domain.video.TypeRevision;
 
 /** During the match: the referee's decisions. Each method is one transaction on one sheet. */
 @Service

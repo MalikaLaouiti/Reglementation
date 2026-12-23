@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.video;
 
 import java.util.UUID;
 
@@ -29,14 +29,14 @@ public class RevisionVideo {
     protected RevisionVideo() {
     }
 
-    RevisionVideo(TypeRevision type, UUID cibleId, int minute) {
+    public RevisionVideo(TypeRevision type, UUID cibleId, int minute) {
         this.id = UUID.randomUUID();
         this.type = type;
         this.cibleId = cibleId;
         this.minute = minute;
     }
 
-    void decider(DecisionRevision decision) {
+    public void decider(DecisionRevision decision) {
         this.decision = decision;
     }
 

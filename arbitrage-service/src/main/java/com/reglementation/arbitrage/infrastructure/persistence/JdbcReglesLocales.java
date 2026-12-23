@@ -11,9 +11,9 @@ import org.springframework.stereotype.Repository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.reglementation.arbitrage.domain.ReglesDuMatch;
-import com.reglementation.arbitrage.domain.VersionReglementRef;
 import com.reglementation.arbitrage.domain.port.ReglesLocales;
+import com.reglementation.arbitrage.domain.regles.ReglesDuMatch;
+import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
 
 /** Keeps each published version's full content as received, and reads the values the sheet needs. */
 @Repository

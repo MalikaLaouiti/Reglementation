@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.commun;
 
 /** Right role, but not this match or this team (ownership): 403. */
 public class AccesRefuseException extends RuntimeException {

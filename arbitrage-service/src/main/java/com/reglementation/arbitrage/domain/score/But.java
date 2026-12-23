@@ -2,7 +2,7 @@ package com.reglementation.arbitrage.domain.score;
 
 import java.util.UUID;
 
-import com.reglementation.arbitrage.domain.Phase;
+import com.reglementation.arbitrage.domain.deroulement.Phase;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

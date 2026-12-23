@@ -21,12 +21,12 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-import com.reglementation.arbitrage.domain.FeuilleDeMatch;
-import com.reglementation.arbitrage.domain.RegleMetierException;
-import com.reglementation.arbitrage.domain.ReglesDuMatch;
-import com.reglementation.arbitrage.domain.StatutFeuille;
-import com.reglementation.arbitrage.domain.VersionReglementRef;
+import com.reglementation.arbitrage.domain.commun.RegleMetierException;
+import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.feuille.StatutFeuille;
 import com.reglementation.arbitrage.domain.port.FeuilleDeMatchRepository;
+import com.reglementation.arbitrage.domain.regles.ReglesDuMatch;
+import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
 import com.reglementation.arbitrage.domain.score.TypeBut;
 
 /** The aggregate reloaded from a real PostgreSQL keeps its state and its rules; skipped without Docker. */

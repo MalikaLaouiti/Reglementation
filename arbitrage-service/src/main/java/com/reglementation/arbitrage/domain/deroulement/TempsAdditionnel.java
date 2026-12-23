@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.deroulement;
 
 import java.util.UUID;
 
@@ -27,7 +27,7 @@ public class TempsAdditionnel {
     protected TempsAdditionnel() {
     }
 
-    TempsAdditionnel(Phase phase, int periode, int minutes) {
+    public TempsAdditionnel(Phase phase, int periode, int minutes) {
         this.id = UUID.randomUUID();
         this.phase = phase;
         this.periode = periode;

@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.reserve;
 
 import java.util.UUID;
 
@@ -32,7 +32,7 @@ public class Reserve {
     protected Reserve() {
     }
 
-    Reserve(TypeReserve type, UUID capitaineId, UUID equipeId, UUID equipeViseeId, String texte, Integer minute) {
+    public Reserve(TypeReserve type, UUID capitaineId, UUID equipeId, UUID equipeViseeId, String texte, Integer minute) {
         this.id = UUID.randomUUID();
         this.type = type;
         this.capitaineId = capitaineId;

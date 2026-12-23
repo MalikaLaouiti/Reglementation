@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.commun;
 
 import java.util.ArrayList;
 import java.util.List;

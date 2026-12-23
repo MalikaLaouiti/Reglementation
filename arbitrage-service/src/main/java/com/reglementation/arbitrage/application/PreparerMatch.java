@@ -8,16 +8,16 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.reglementation.arbitrage.domain.AccesRefuseException;
-import com.reglementation.arbitrage.domain.EtatInvalideException;
-import com.reglementation.arbitrage.domain.FeuilleDeMatch;
-import com.reglementation.arbitrage.domain.RegleMetierException;
-import com.reglementation.arbitrage.domain.VersionReglementRef;
+import com.reglementation.arbitrage.domain.commun.AccesRefuseException;
+import com.reglementation.arbitrage.domain.commun.EtatInvalideException;
+import com.reglementation.arbitrage.domain.commun.RegleMetierException;
+import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
 import com.reglementation.arbitrage.domain.port.DesignationsArbitres;
 import com.reglementation.arbitrage.domain.port.EffectifsEquipes;
 import com.reglementation.arbitrage.domain.port.EventPublisher;
 import com.reglementation.arbitrage.domain.port.FeuilleDeMatchRepository;
 import com.reglementation.arbitrage.domain.port.ReglesLocales;
+import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
 
 /** Before the match: open the sheet, file the team sheets, kick-off. */
 @Service

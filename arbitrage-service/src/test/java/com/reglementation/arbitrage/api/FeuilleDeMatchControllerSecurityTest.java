@@ -26,11 +26,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.reglementation.arbitrage.application.ArbitrerMatch;
 import com.reglementation.arbitrage.application.CloturerMatch;
 import com.reglementation.arbitrage.application.PreparerMatch;
-import com.reglementation.arbitrage.domain.AccesRefuseException;
-import com.reglementation.arbitrage.domain.EtatInvalideException;
-import com.reglementation.arbitrage.domain.FeuilleDeMatch;
-import com.reglementation.arbitrage.domain.RegleMetierException;
-import com.reglementation.arbitrage.domain.VersionReglementRef;
+import com.reglementation.arbitrage.domain.commun.AccesRefuseException;
+import com.reglementation.arbitrage.domain.commun.EtatInvalideException;
+import com.reglementation.arbitrage.domain.commun.RegleMetierException;
+import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
 import com.reglementation.arbitrage.infrastructure.security.SecurityConfig;
 
 @WebMvcTest(FeuilleDeMatchController.class)

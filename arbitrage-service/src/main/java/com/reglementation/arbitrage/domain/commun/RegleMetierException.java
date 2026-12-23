@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.commun;
 
 /** A competition rule refuses the action: 422. The rule version applied is the one pinned on the match. */
 public class RegleMetierException extends RuntimeException {

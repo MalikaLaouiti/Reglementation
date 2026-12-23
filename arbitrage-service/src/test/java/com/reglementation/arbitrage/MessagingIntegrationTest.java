@@ -22,9 +22,9 @@ import org.testcontainers.kafka.KafkaContainer;
 
 import com.reglementation.arbitrage.application.ArbitrerMatch;
 import com.reglementation.arbitrage.application.PreparerMatch;
-import com.reglementation.arbitrage.domain.AccesRefuseException;
-import com.reglementation.arbitrage.domain.RegleMetierException;
-import com.reglementation.arbitrage.domain.VersionReglementRef;
+import com.reglementation.arbitrage.domain.commun.AccesRefuseException;
+import com.reglementation.arbitrage.domain.commun.RegleMetierException;
+import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
 import com.reglementation.arbitrage.infrastructure.messaging.ArbitreEventsListener;
 import com.reglementation.arbitrage.infrastructure.messaging.JoueursEventsListener;
 import com.reglementation.arbitrage.infrastructure.messaging.ReglementEventsListener;

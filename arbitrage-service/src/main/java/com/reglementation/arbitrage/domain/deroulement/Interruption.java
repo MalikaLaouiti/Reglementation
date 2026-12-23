@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.deroulement;
 
 import java.util.UUID;
 
@@ -31,7 +31,7 @@ public class Interruption {
     protected Interruption() {
     }
 
-    Interruption(Phase phase, int periode, int minute, String motif, int dureeSecondes) {
+    public Interruption(Phase phase, int periode, int minute, String motif, int dureeSecondes) {
         this.id = UUID.randomUUID();
         this.phase = phase;
         this.periode = periode;

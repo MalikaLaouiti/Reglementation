@@ -7,12 +7,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.reglementation.arbitrage.domain.FeuilleDeMatch;
-import com.reglementation.arbitrage.domain.IntrouvableException;
-import com.reglementation.arbitrage.domain.ReglesDuMatch;
+import com.reglementation.arbitrage.domain.commun.IntrouvableException;
+import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
 import com.reglementation.arbitrage.domain.port.EventPublisher;
 import com.reglementation.arbitrage.domain.port.FeuilleDeMatchRepository;
 import com.reglementation.arbitrage.domain.port.ReglesLocales;
+import com.reglementation.arbitrage.domain.regles.ReglesDuMatch;
 
 /**
  * The shape of every command on a sheet: load it with its pinned rules, call one root method,

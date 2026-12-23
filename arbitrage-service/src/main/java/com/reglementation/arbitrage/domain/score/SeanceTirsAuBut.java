@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.reglementation.arbitrage.domain.RegleMetierException;
+import com.reglementation.arbitrage.domain.commun.RegleMetierException;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Embeddable;

@@ -20,14 +20,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
-import com.reglementation.arbitrage.domain.DecisionRevision;
-import com.reglementation.arbitrage.domain.FeuilleDeMatch;
-import com.reglementation.arbitrage.domain.ReglesDuMatch;
-import com.reglementation.arbitrage.domain.score.TypeBut;
-import com.reglementation.arbitrage.domain.TypeReserve;
-import com.reglementation.arbitrage.domain.TypeRevision;
-import com.reglementation.arbitrage.domain.VersionReglementRef;
 import com.reglementation.arbitrage.domain.event.DomainEvent;
+import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.regles.ReglesDuMatch;
+import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
+import com.reglementation.arbitrage.domain.reserve.TypeReserve;
+import com.reglementation.arbitrage.domain.score.TypeBut;
+import com.reglementation.arbitrage.domain.video.DecisionRevision;
+import com.reglementation.arbitrage.domain.video.TypeRevision;
 
 /**
  * Plays a whole match on the sheet and checks every published payload against its schema in ../contracts.

@@ -6,7 +6,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.reglementation.arbitrage.domain.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
 
 /** After the match: signatures and the referee's report. */
 @Service

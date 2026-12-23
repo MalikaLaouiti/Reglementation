@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.feuille;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -13,6 +13,10 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import com.reglementation.arbitrage.domain.commun.AccesRefuseException;
+import com.reglementation.arbitrage.domain.commun.EtatInvalideException;
+import com.reglementation.arbitrage.domain.commun.RegleMetierException;
+import com.reglementation.arbitrage.domain.deroulement.Phase;
 import com.reglementation.arbitrage.domain.event.ButAnnule;
 import com.reglementation.arbitrage.domain.event.CompositionDeposee;
 import com.reglementation.arbitrage.domain.event.DomainEvent;
@@ -24,7 +28,12 @@ import com.reglementation.arbitrage.domain.event.ReserveFormulee;
 import com.reglementation.arbitrage.domain.event.RevisionVideoRendue;
 import com.reglementation.arbitrage.domain.event.SanctionAnnulee;
 import com.reglementation.arbitrage.domain.event.SanctionAppliquee;
+import com.reglementation.arbitrage.domain.regles.ReglesDuMatch;
+import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
+import com.reglementation.arbitrage.domain.reserve.TypeReserve;
 import com.reglementation.arbitrage.domain.score.TypeBut;
+import com.reglementation.arbitrage.domain.video.DecisionRevision;
+import com.reglementation.arbitrage.domain.video.TypeRevision;
 
 /** Each test is a real football situation (IFAB Laws of the Game), with a typical competition's values. */
 class FeuilleDeMatchTest {

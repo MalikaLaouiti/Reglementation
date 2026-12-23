@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.feuille;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -7,6 +7,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.reglementation.arbitrage.domain.commun.AccesRefuseException;
+import com.reglementation.arbitrage.domain.commun.AggregateRoot;
+import com.reglementation.arbitrage.domain.commun.EtatInvalideException;
+import com.reglementation.arbitrage.domain.commun.IntrouvableException;
+import com.reglementation.arbitrage.domain.commun.RegleMetierException;
+import com.reglementation.arbitrage.domain.deroulement.Interruption;
+import com.reglementation.arbitrage.domain.deroulement.Phase;
+import com.reglementation.arbitrage.domain.deroulement.TempsAdditionnel;
 import com.reglementation.arbitrage.domain.effectif.Effectifs;
 import com.reglementation.arbitrage.domain.effectif.Inscription;
 import com.reglementation.arbitrage.domain.event.ButAnnule;
@@ -23,11 +31,18 @@ import com.reglementation.arbitrage.domain.event.ReserveFormulee;
 import com.reglementation.arbitrage.domain.event.RevisionVideoRendue;
 import com.reglementation.arbitrage.domain.event.SanctionAnnulee;
 import com.reglementation.arbitrage.domain.event.SanctionAppliquee;
+import com.reglementation.arbitrage.domain.regles.ReglesDuMatch;
+import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
+import com.reglementation.arbitrage.domain.reserve.Reserve;
+import com.reglementation.arbitrage.domain.reserve.TypeReserve;
 import com.reglementation.arbitrage.domain.sanction.Discipline;
 import com.reglementation.arbitrage.domain.sanction.Sanction;
 import com.reglementation.arbitrage.domain.score.Score;
 import com.reglementation.arbitrage.domain.score.SeanceTirsAuBut;
 import com.reglementation.arbitrage.domain.score.TypeBut;
+import com.reglementation.arbitrage.domain.video.DecisionRevision;
+import com.reglementation.arbitrage.domain.video.RevisionVideo;
+import com.reglementation.arbitrage.domain.video.TypeRevision;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;

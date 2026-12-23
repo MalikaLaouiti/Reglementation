@@ -2,7 +2,7 @@ package com.reglementation.arbitrage.domain.sanction;
 
 import java.util.UUID;
 
-import com.reglementation.arbitrage.domain.ReglesDuMatch;
+import com.reglementation.arbitrage.domain.regles.ReglesDuMatch;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -3,7 +3,7 @@ package com.reglementation.arbitrage.domain.port;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.reglementation.arbitrage.domain.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
 
 public interface FeuilleDeMatchRepository {
 

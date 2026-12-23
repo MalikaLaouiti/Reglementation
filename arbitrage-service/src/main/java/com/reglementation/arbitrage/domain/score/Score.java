@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.reglementation.arbitrage.domain.IntrouvableException;
-import com.reglementation.arbitrage.domain.Phase;
+import com.reglementation.arbitrage.domain.commun.IntrouvableException;
+import com.reglementation.arbitrage.domain.deroulement.Phase;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Embeddable;

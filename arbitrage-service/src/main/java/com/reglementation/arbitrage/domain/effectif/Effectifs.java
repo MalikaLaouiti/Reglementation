@@ -7,8 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import com.reglementation.arbitrage.domain.RegleMetierException;
-import com.reglementation.arbitrage.domain.ReglesDuMatch;
+import com.reglementation.arbitrage.domain.commun.RegleMetierException;
+import com.reglementation.arbitrage.domain.regles.ReglesDuMatch;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Embeddable;

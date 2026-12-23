@@ -21,12 +21,12 @@ import org.springframework.web.bind.annotation.RestController;
 import com.reglementation.arbitrage.application.ArbitrerMatch;
 import com.reglementation.arbitrage.application.CloturerMatch;
 import com.reglementation.arbitrage.application.PreparerMatch;
-import com.reglementation.arbitrage.domain.DecisionRevision;
-import com.reglementation.arbitrage.domain.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
+import com.reglementation.arbitrage.domain.reserve.TypeReserve;
 import com.reglementation.arbitrage.domain.score.TypeBut;
-import com.reglementation.arbitrage.domain.TypeReserve;
-import com.reglementation.arbitrage.domain.TypeRevision;
-import com.reglementation.arbitrage.domain.VersionReglementRef;
+import com.reglementation.arbitrage.domain.video.DecisionRevision;
+import com.reglementation.arbitrage.domain.video.TypeRevision;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;

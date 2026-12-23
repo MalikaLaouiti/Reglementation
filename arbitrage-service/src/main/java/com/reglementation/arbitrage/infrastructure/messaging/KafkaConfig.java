@@ -13,7 +13,7 @@ import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.reglementation.arbitrage.domain.RegleMetierException;
+import com.reglementation.arbitrage.domain.commun.RegleMetierException;
 
 @Configuration
 class KafkaConfig {
