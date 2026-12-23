@@ -1,4 +1,4 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.score;
 
 import java.util.UUID;
 

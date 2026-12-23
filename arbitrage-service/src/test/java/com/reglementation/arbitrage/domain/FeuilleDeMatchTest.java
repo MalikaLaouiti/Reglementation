@@ -24,6 +24,7 @@ import com.reglementation.arbitrage.domain.event.ReserveFormulee;
 import com.reglementation.arbitrage.domain.event.RevisionVideoRendue;
 import com.reglementation.arbitrage.domain.event.SanctionAnnulee;
 import com.reglementation.arbitrage.domain.event.SanctionAppliquee;
+import com.reglementation.arbitrage.domain.score.TypeBut;
 
 /** Each test is a real football situation (IFAB Laws of the Game), with a typical competition's values. */
 class FeuilleDeMatchTest {

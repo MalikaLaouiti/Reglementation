@@ -23,7 +23,7 @@ import com.reglementation.arbitrage.application.CloturerMatch;
 import com.reglementation.arbitrage.application.PreparerMatch;
 import com.reglementation.arbitrage.domain.DecisionRevision;
 import com.reglementation.arbitrage.domain.FeuilleDeMatch;
-import com.reglementation.arbitrage.domain.TypeBut;
+import com.reglementation.arbitrage.domain.score.TypeBut;
 import com.reglementation.arbitrage.domain.TypeReserve;
 import com.reglementation.arbitrage.domain.TypeRevision;
 import com.reglementation.arbitrage.domain.VersionReglementRef;

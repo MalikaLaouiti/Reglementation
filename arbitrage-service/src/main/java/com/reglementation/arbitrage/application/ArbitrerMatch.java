@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.reglementation.arbitrage.domain.DecisionRevision;
 import com.reglementation.arbitrage.domain.FeuilleDeMatch;
-import com.reglementation.arbitrage.domain.TypeBut;
+import com.reglementation.arbitrage.domain.score.TypeBut;
 import com.reglementation.arbitrage.domain.TypeReserve;
 import com.reglementation.arbitrage.domain.TypeRevision;
 

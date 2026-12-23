@@ -23,6 +23,9 @@ import com.reglementation.arbitrage.domain.event.ReserveFormulee;
 import com.reglementation.arbitrage.domain.event.RevisionVideoRendue;
 import com.reglementation.arbitrage.domain.event.SanctionAnnulee;
 import com.reglementation.arbitrage.domain.event.SanctionAppliquee;
+import com.reglementation.arbitrage.domain.score.Score;
+import com.reglementation.arbitrage.domain.score.SeanceTirsAuBut;
+import com.reglementation.arbitrage.domain.score.TypeBut;
 
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;
@@ -114,12 +117,10 @@ public class FeuilleDeMatch extends AggregateRoot {
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "feuille_id", nullable = false)
     private List<RevisionVideo> revisions = new ArrayList<>();
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "feuille_id", nullable = false)
-    private List<But> buts = new ArrayList<>();
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "feuille_id", nullable = false)
-    private List<TirAuBut> tirsAuBut = new ArrayList<>();
+    @Embedded
+    private Score score = new Score();
+    @Embedded
+    private SeanceTirsAuBut seance = new SeanceTirsAuBut();
 
     @Version
     private long version;
@@ -321,24 +322,19 @@ public class FeuilleDeMatch extends AggregateRoot {
         if (!inscritActif(equipeDuButeur, buteurId).isSurTerrain()) {
             throw new RegleMetierException("Le buteur doit être sur le terrain");
         }
-        var but = new But(equipeCrediteeId, buteurId, minute, type, phase);
-        buts.add(but);
-        record(new ButEnregistre(id, matchId, but.getId(), equipeCrediteeId, buteurId, minute, type.name(),
+        var butId = score.marquer(equipeCrediteeId, buteurId, minute, type, phase);
+        record(new ButEnregistre(id, matchId, butId, equipeCrediteeId, buteurId, minute, type.name(),
                 phase.name(), scoreDomicile(), scoreExterieur(), maintenant));
-        return but.getId();
+        return butId;
     }
 
     /** The referee goes back on a goal before the restart. After a VAR review, see deciderApresRevision. */
     public void annulerBut(String arbitre, UUID butId, String motif, Instant maintenant) {
         exigerMatchEnJeu(arbitre, "annuler un but");
-        annuler(butActif(butId).orElseThrow(() -> new IntrouvableException("But actif inconnu : " + butId)),
-                motif, maintenant);
+        annulerBut(butId, motif, maintenant);
     }
 
-    /**
-     * Kicks from the penalty mark (Law 10): teams kick in turn, by players on the pitch at the end of the match.
-     * Over 5 kicks each, it stops once one team cannot catch up; then sudden death, pair by pair.
-     */
+    /** One kick of the shoot-out, by a player on the pitch at the end of the match; the match ends once it is decided. */
     public void tirerAuBut(String arbitre, UUID equipeId, UUID tireurId, boolean reussi, Instant maintenant) {
         exigerMatchEnJeu(arbitre, "enregistrer un tir au but");
         if (phase != Phase.TIRS_AU_BUT) {
@@ -347,13 +343,8 @@ public class FeuilleDeMatch extends AggregateRoot {
         if (!inscritActif(equipeId, tireurId).isSurTerrain()) {
             throw new RegleMetierException("Seul un joueur sur le terrain à la fin du match peut tirer");
         }
-        long miens = tirs(equipeId, false), siens = tirs(adversaire(equipeId), false);
-        if (miens > siens || (miens == siens && !tirsAuBut.isEmpty() && !tirsAuBut.get(0).getEquipeId().equals(equipeId))) {
-            throw new RegleMetierException("C'est à l'équipe adverse de tirer");
-        }
-        // ponytail: "every player kicks once before anyone kicks twice" is not checked; add it if a referee asks.
-        tirsAuBut.add(new TirAuBut(equipeId, tireurId, tirsAuBut.size() + 1, reussi));
-        if (seanceDecidee()) {
+        seance.tirer(equipeId, adversaire(equipeId), tireurId, reussi);
+        if (seance.decidee(equipeDomicileId, equipeExterieurId)) {
             terminer(MotifFin.NORMALE, maintenant);
         }
     }
@@ -400,7 +391,7 @@ public class FeuilleDeMatch extends AggregateRoot {
                 || type == TypeRevision.ERREUR_IDENTITE).isEmpty()) {
             throw new RegleMetierException("La révision doit viser une sanction active de cette feuille");
         }
-        if (type == TypeRevision.BUT && butActif(cibleId).isEmpty()) {
+        if (type == TypeRevision.BUT && !score.aButActif(cibleId)) {
             throw new RegleMetierException("La révision doit viser un but actif de cette feuille");
         }
         var revision = new RevisionVideo(type, cibleId, minute);
@@ -425,7 +416,7 @@ public class FeuilleDeMatch extends AggregateRoot {
             annuler(sanctionActive(revision.getCibleId()).orElseThrow(), "Infirmée après révision vidéo", maintenant);
         }
         if (decision == DecisionRevision.INFIRMEE && revision.getType() == TypeRevision.BUT) {
-            annuler(butActif(revision.getCibleId()).orElseThrow(), "Refusé après révision vidéo", maintenant);
+            annulerBut(revision.getCibleId(), "Refusé après révision vidéo", maintenant);
         }
     }
 
@@ -441,10 +432,10 @@ public class FeuilleDeMatch extends AggregateRoot {
         }
         statut = StatutFeuille.CLOTUREE;
         clotureeLe = maintenant;
-        boolean seance = !tirsAuBut.isEmpty();
+        boolean auxTirs = seance.commencee();
         record(new FeuilleDeMatchCloturee(id, matchId, competitionId, equipeDomicileId, equipeExterieurId,
                 motifFin.name(), scoreDomicile(), scoreExterieur(),
-                seance ? (int) tirs(equipeDomicileId, true) : null, seance ? (int) tirs(equipeExterieurId, true) : null,
+                auxTirs ? seance.reussisPar(equipeDomicileId) : null, auxTirs ? seance.reussisPar(equipeExterieurId) : null,
                 vainqueur(), maintenant));
     }
 
@@ -485,13 +476,9 @@ public class FeuilleDeMatch extends AggregateRoot {
                 sanction.getCode(), motif, maintenant));
     }
 
-    private void annuler(But but, String motif, Instant maintenant) {
-        but.annuler();
-        record(new ButAnnule(id, matchId, but.getId(), motif, scoreDomicile(), scoreExterieur(), maintenant));
-    }
-
-    private Optional<But> butActif(UUID butId) {
-        return buts.stream().filter(b -> !b.isAnnule() && b.getId().equals(butId)).findFirst();
+    private void annulerBut(UUID butId, String motif, Instant maintenant) {
+        score.annuler(butId);
+        record(new ButAnnule(id, matchId, butId, motif, scoreDomicile(), scoreExterieur(), maintenant));
     }
 
     private Phase phaseDeDepartage(ReglesDuMatch regles) {
@@ -503,36 +490,11 @@ public class FeuilleDeMatch extends AggregateRoot {
         };
     }
 
-    private long tirs(UUID equipeId, boolean reussisSeulement) {
-        return tirsAuBut.stream().filter(t -> t.getEquipeId().equals(equipeId) && (!reussisSeulement || t.isReussi())).count();
-    }
-
-    /** ponytail: 5 kicks per team is fixed by Law 10; move it to ReglesDuMatch if another sport needs shoot-outs. */
-    private static final int TIRS_PAR_EQUIPE = 5;
-
-    private boolean seanceDecidee() {
-        long nd = tirs(equipeDomicileId, false), ne = tirs(equipeExterieurId, false);
-        long gd = tirs(equipeDomicileId, true), ge = tirs(equipeExterieurId, true);
-        if (nd <= TIRS_PAR_EQUIPE && ne <= TIRS_PAR_EQUIPE
-                && (gd > ge + TIRS_PAR_EQUIPE - ne || ge > gd + TIRS_PAR_EQUIPE - nd)) {
-            return true;
-        }
-        return nd == ne && nd >= TIRS_PAR_EQUIPE && gd != ge;
-    }
-
-    private int buts(UUID equipeId) {
-        return (int) buts.stream().filter(b -> !b.isAnnule() && b.getEquipeCrediteeId().equals(equipeId)).count();
-    }
-
     /** Null for a draw or an abandoned match: Discipline decides the result of an abandoned match. */
     private UUID vainqueur() {
         if (motifFin != MotifFin.NORMALE) return null;
-        long d = scoreDomicile(), e = scoreExterieur();
-        if (d == e) {
-            d = tirs(equipeDomicileId, true);
-            e = tirs(equipeExterieurId, true);
-        }
-        return d == e ? null : d > e ? equipeDomicileId : equipeExterieurId;
+        return score.enTete(equipeDomicileId, equipeExterieurId)
+                .or(() -> seance.enTete(equipeDomicileId, equipeExterieurId)).orElse(null);
     }
 
     private long avertissementsActifs(UUID personneId) {
@@ -622,9 +584,9 @@ public class FeuilleDeMatch extends AggregateRoot {
     public StatutFeuille getStatut() { return statut; }
     public Phase getPhase() { return phase; }
     public int getPeriodeCourante() { return periodeCourante; }
-    public int scoreDomicile() { return buts(equipeDomicileId); }
-    public int scoreExterieur() { return buts(equipeExterieurId); }
-    public int tirsAuButReussis(UUID equipeId) { return (int) tirs(equipeId, true); }
+    public int scoreDomicile() { return score.butsDe(equipeDomicileId); }
+    public int scoreExterieur() { return score.butsDe(equipeExterieurId); }
+    public int tirsAuButReussis(UUID equipeId) { return seance.reussisPar(equipeId); }
     public MotifFin getMotifFin() { return motifFin; }
     public Instant getCoupEnvoiA() { return coupEnvoiA; }
     public List<Inscription> getInscriptions() { return List.copyOf(inscriptions); }
