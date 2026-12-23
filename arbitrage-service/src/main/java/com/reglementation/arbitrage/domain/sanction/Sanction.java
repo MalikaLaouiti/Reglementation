@@ -1,6 +1,8 @@
-package com.reglementation.arbitrage.domain;
+package com.reglementation.arbitrage.domain.sanction;
 
 import java.util.UUID;
+
+import com.reglementation.arbitrage.domain.ReglesDuMatch;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -49,6 +51,7 @@ public class Sanction {
         annulee = true;
     }
 
+    public boolean isExclusion() { return ReglesDuMatch.EXCLUSION.equals(code); }
     public UUID getId() { return id; }
     public UUID getEquipeId() { return equipeId; }
     public UUID getPersonneId() { return personneId; }

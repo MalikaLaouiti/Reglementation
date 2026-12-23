@@ -2,13 +2,13 @@ package com.reglementation.arbitrage.domain;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 
+import com.reglementation.arbitrage.domain.effectif.Effectifs;
+import com.reglementation.arbitrage.domain.effectif.Inscription;
 import com.reglementation.arbitrage.domain.event.ButAnnule;
 import com.reglementation.arbitrage.domain.event.ButEnregistre;
 import com.reglementation.arbitrage.domain.event.CompositionDeposee;
@@ -23,6 +23,8 @@ import com.reglementation.arbitrage.domain.event.ReserveFormulee;
 import com.reglementation.arbitrage.domain.event.RevisionVideoRendue;
 import com.reglementation.arbitrage.domain.event.SanctionAnnulee;
 import com.reglementation.arbitrage.domain.event.SanctionAppliquee;
+import com.reglementation.arbitrage.domain.sanction.Discipline;
+import com.reglementation.arbitrage.domain.sanction.Sanction;
 import com.reglementation.arbitrage.domain.score.Score;
 import com.reglementation.arbitrage.domain.score.SeanceTirsAuBut;
 import com.reglementation.arbitrage.domain.score.TypeBut;
@@ -93,18 +95,10 @@ public class FeuilleDeMatch extends AggregateRoot {
     private Instant clotureeLe;
     private String rapport;
 
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "feuille_id", nullable = false)
-    private List<Inscription> inscriptions = new ArrayList<>();
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "feuille_id", nullable = false)
-    private List<Faute> fautes = new ArrayList<>();
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "feuille_id", nullable = false)
-    private List<Sanction> sanctions = new ArrayList<>();
-    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "feuille_id", nullable = false)
-    private List<Remplacement> remplacements = new ArrayList<>();
+    @Embedded
+    private Effectifs effectifs = new Effectifs();
+    @Embedded
+    private Discipline discipline = new Discipline();
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
     @JoinColumn(name = "feuille_id", nullable = false)
     private List<Interruption> interruptions = new ArrayList<>();
@@ -160,27 +154,7 @@ public class FeuilleDeMatch extends AggregateRoot {
                                    Instant maintenant) {
         exigerStatut(StatutFeuille.PREPAREE, "déposer une composition");
         exigerEquipeDuMatch(equipeId);
-        var tous = Stream.of(titulaires, remplacants, officiels).flatMap(List::stream).toList();
-        if (new HashSet<>(tous).size() != tous.size()) {
-            throw new RegleMetierException("Une personne ne peut figurer qu'une fois sur la feuille");
-        }
-        if (inscriptions.stream().anyMatch(i -> !i.getEquipeId().equals(equipeId) && tous.contains(i.getPersonneId()))) {
-            throw new RegleMetierException("Une personne figure déjà dans l'équipe adverse");
-        }
-        if (titulaires.size() > regles.joueursSurTerrain() || titulaires.size() < regles.joueursMinimum()) {
-            throw new RegleMetierException("Il faut entre " + regles.joueursMinimum() + " et "
-                    + regles.joueursSurTerrain() + " titulaires (Loi 3)");
-        }
-        if (remplacants.size() > regles.remplacantsInscritsMax()) {
-            throw new RegleMetierException("Au plus " + regles.remplacantsInscritsMax() + " remplaçants inscrits");
-        }
-        if (!titulaires.contains(capitaineId)) {
-            throw new RegleMetierException("Le capitaine doit être un des titulaires");
-        }
-        inscriptions.removeIf(i -> i.getEquipeId().equals(equipeId));
-        titulaires.forEach(p -> inscriptions.add(new Inscription(equipeId, p, RoleInscription.TITULAIRE, p.equals(capitaineId))));
-        remplacants.forEach(p -> inscriptions.add(new Inscription(equipeId, p, RoleInscription.REMPLACANT, false)));
-        officiels.forEach(p -> inscriptions.add(new Inscription(equipeId, p, RoleInscription.OFFICIEL, false)));
+        effectifs.deposer(equipeId, titulaires, remplacants, officiels, capitaineId, regles);
         record(new CompositionDeposee(id, matchId, equipeId, List.copyOf(titulaires), List.copyOf(remplacants),
                 List.copyOf(officiels), capitaineId, maintenant));
     }
@@ -189,7 +163,7 @@ public class FeuilleDeMatch extends AggregateRoot {
     public void donnerCoupEnvoi(String arbitre, Instant maintenant) {
         exigerArbitreDuMatch(arbitre);
         exigerStatut(StatutFeuille.PREPAREE, "donner le coup d'envoi");
-        if (capitaine(equipeDomicileId).isEmpty() || capitaine(equipeExterieurId).isEmpty()) {
+        if (effectifs.capitaineDe(equipeDomicileId).isEmpty() || effectifs.capitaineDe(equipeExterieurId).isEmpty()) {
             throw new RegleMetierException("Les deux équipes doivent avoir déposé leur composition (Loi 3)");
         }
         statut = StatutFeuille.EN_COURS;
@@ -206,14 +180,10 @@ public class FeuilleDeMatch extends AggregateRoot {
     public UUID signalerFaute(String arbitre, UUID equipeId, UUID auteurId, int minute, String codeDecision,
                               boolean avantage, String description, ReglesDuMatch regles, Instant maintenant) {
         exigerMatchEnJeu(arbitre, "signaler une faute");
-        var auteur = inscritActif(equipeId, auteurId);
-        if (!regles.decisionsDeJeu().contains(codeDecision)) {
-            throw new RegleMetierException("Décision de jeu absente du règlement : " + codeDecision);
-        }
-        var faute = new Faute(equipeId, auteur.getPersonneId(), minute, codeDecision, avantage, description);
-        fautes.add(faute);
-        record(new FauteSifflee(id, matchId, faute.getId(), equipeId, auteurId, minute, codeDecision, avantage, maintenant));
-        return faute.getId();
+        actifSurTerrain(equipeId, auteurId); // refuses a person not on the sheet or sent off
+        var fauteId = discipline.signalerFaute(equipeId, auteurId, minute, codeDecision, avantage, description, regles);
+        record(new FauteSifflee(id, matchId, fauteId, equipeId, auteurId, minute, codeDecision, avantage, maintenant));
+        return fauteId;
     }
 
     /**
@@ -223,45 +193,22 @@ public class FeuilleDeMatch extends AggregateRoot {
     public UUID appliquerSanction(String arbitre, UUID equipeId, UUID personneId, String code, UUID fauteId,
                                   int minute, String motif, ReglesDuMatch regles, Instant maintenant) {
         exigerMatchEnJeu(arbitre, "appliquer une sanction");
-        var personne = inscritActif(equipeId, personneId);
-        if (!regles.sanctions().contains(code)) {
-            throw new RegleMetierException("Sanction absente du règlement : " + code);
-        }
-        if (fauteId != null && fautes.stream().noneMatch(f -> f.getId().equals(fauteId))) {
-            throw new IntrouvableException("Faute inconnue sur cette feuille : " + fauteId);
-        }
-        var sanction = ajouterSanction(personne, code, fauteId, minute, motif, maintenant);
-        if (ReglesDuMatch.AVERTISSEMENT.equals(code)
-                && avertissementsActifs(personneId) >= regles.avertissementsPourExclusion()) {
-            ajouterSanction(personne, ReglesDuMatch.EXCLUSION, fauteId, minute,
-                    "Deuxième avertissement dans le même match", maintenant);
+        var surTerrain = actifSurTerrain(equipeId, personneId);
+        var prononcees = discipline.sanctionner(equipeId, personneId, code, fauteId, minute, motif, surTerrain, regles);
+        for (var s : prononcees) {
+            if (s.isExclusion()) effectifs.exclure(equipeId, personneId);
+            record(new SanctionAppliquee(id, matchId, competitionId, s.getId(), equipeId, personneId, s.getCode(),
+                    fauteId, minute, s.getMotif(), maintenant));
         }
         verifierEffectifMinimum(equipeId, regles, maintenant);
-        return sanction.getId();
+        return prononcees.get(0).getId();
     }
 
-    /** Law 3: within the maximum, a sent-off player is never replaced, a replaced player returns only if allowed. */
     public void remplacer(String arbitre, UUID equipeId, UUID sortantId, UUID entrantId, int minute,
                           ReglesDuMatch regles, Instant maintenant) {
         exigerMatchEnJeu(arbitre, "effectuer un remplacement");
-        var sortant = inscritActif(equipeId, sortantId);
-        var entrant = inscritActif(equipeId, entrantId);
-        if (!sortant.isSurTerrain()) {
-            throw new RegleMetierException("Le joueur sortant n'est pas sur le terrain");
-        }
-        if (entrant.isSurTerrain() || entrant.getRole() == RoleInscription.OFFICIEL) {
-            throw new RegleMetierException("Le joueur entrant doit être un remplaçant hors du terrain");
-        }
-        if (entrant.isAJoue() && !regles.retourRemplacementAutorise()) {
-            throw new RegleMetierException("Un joueur remplacé ne peut pas revenir sur le terrain");
-        }
-        long faits = remplacements.stream().filter(r -> r.getEquipeId().equals(equipeId)).count();
-        if (faits >= regles.remplacementsMax()) {
-            throw new RegleMetierException("Nombre maximum de remplacements atteint (" + regles.remplacementsMax() + ")");
-        }
-        sortant.sortir();
-        entrant.entrer();
-        remplacements.add(new Remplacement(equipeId, sortantId, entrantId, minute));
+        exigerEquipeDuMatch(equipeId);
+        effectifs.remplacer(equipeId, sortantId, entrantId, minute, regles);
         record(new RemplacementEffectue(id, matchId, equipeId, sortantId, entrantId, minute, maintenant));
     }
 
@@ -319,7 +266,7 @@ public class FeuilleDeMatch extends AggregateRoot {
         }
         exigerEquipeDuMatch(equipeCrediteeId);
         var equipeDuButeur = type == TypeBut.CONTRE_SON_CAMP ? adversaire(equipeCrediteeId) : equipeCrediteeId;
-        if (!inscritActif(equipeDuButeur, buteurId).isSurTerrain()) {
+        if (!actifSurTerrain(equipeDuButeur, buteurId)) {
             throw new RegleMetierException("Le buteur doit être sur le terrain");
         }
         var butId = score.marquer(equipeCrediteeId, buteurId, minute, type, phase);
@@ -340,7 +287,7 @@ public class FeuilleDeMatch extends AggregateRoot {
         if (phase != Phase.TIRS_AU_BUT) {
             throw new EtatInvalideException("La séance de tirs au but n'est pas ouverte");
         }
-        if (!inscritActif(equipeId, tireurId).isSurTerrain()) {
+        if (!actifSurTerrain(equipeId, tireurId)) {
             throw new RegleMetierException("Seul un joueur sur le terrain à la fin du match peut tirer");
         }
         seance.tirer(equipeId, adversaire(equipeId), tireurId, reussi);
@@ -369,11 +316,9 @@ public class FeuilleDeMatch extends AggregateRoot {
         } else if (statut != StatutFeuille.PREPAREE && statut != StatutFeuille.EN_COURS) {
             throw new EtatInvalideException("Une réserve se formule avant ou pendant le match");
         }
-        var capitaine = inscriptions.stream().filter(i -> i.isCapitaine() && i.getPersonneId().equals(capitaineId))
-                .findFirst()
+        var equipeId = effectifs.equipeDuCapitaine(capitaineId)
                 .orElseThrow(() -> new RegleMetierException("Seul un capitaine inscrit peut formuler une réserve"));
-        var reserve = new Reserve(type, capitaineId, capitaine.getEquipeId(), adversaire(capitaine.getEquipeId()),
-                texte, minute);
+        var reserve = new Reserve(type, capitaineId, equipeId, adversaire(equipeId), texte, minute);
         reserves.add(reserve);
         record(new ReserveFormulee(id, matchId, reserve.getId(), type.name(), capitaineId, reserve.getEquipeId(),
                 reserve.getEquipeViseeId(), texte, minute, maintenant));
@@ -387,8 +332,8 @@ public class FeuilleDeMatch extends AggregateRoot {
             throw new RegleMetierException("Cette compétition n'utilise pas la VAR");
         }
         boolean surSanction = type == TypeRevision.CARTON_ROUGE_DIRECT || type == TypeRevision.ERREUR_IDENTITE;
-        if (surSanction && sanctionActive(cibleId).filter(s -> ReglesDuMatch.EXCLUSION.equals(s.getCode())
-                || type == TypeRevision.ERREUR_IDENTITE).isEmpty()) {
+        if (surSanction && discipline.active(cibleId)
+                .filter(s -> s.isExclusion() || type == TypeRevision.ERREUR_IDENTITE).isEmpty()) {
             throw new RegleMetierException("La révision doit viser une sanction active de cette feuille");
         }
         if (type == TypeRevision.BUT && !score.aButActif(cibleId)) {
@@ -413,7 +358,7 @@ public class FeuilleDeMatch extends AggregateRoot {
         boolean surSanction = revision.getType() == TypeRevision.CARTON_ROUGE_DIRECT
                 || revision.getType() == TypeRevision.ERREUR_IDENTITE;
         if (decision == DecisionRevision.INFIRMEE && surSanction) {
-            annuler(sanctionActive(revision.getCibleId()).orElseThrow(), "Infirmée après révision vidéo", maintenant);
+            annulerSanction(revision.getCibleId(), "Infirmée après révision vidéo", maintenant);
         }
         if (decision == DecisionRevision.INFIRMEE && revision.getType() == TypeRevision.BUT) {
             annulerBut(revision.getCibleId(), "Refusé après révision vidéo", maintenant);
@@ -426,8 +371,8 @@ public class FeuilleDeMatch extends AggregateRoot {
     public void cloturer(String arbitre, UUID capitaineDomicileId, UUID capitaineExterieurId, Instant maintenant) {
         exigerArbitreDuMatch(arbitre);
         exigerStatut(StatutFeuille.TERMINEE, "clôturer la feuille");
-        if (!capitaine(equipeDomicileId).equals(Optional.of(capitaineDomicileId))
-                || !capitaine(equipeExterieurId).equals(Optional.of(capitaineExterieurId))) {
+        if (!effectifs.capitaineDe(equipeDomicileId).equals(Optional.of(capitaineDomicileId))
+                || !effectifs.capitaineDe(equipeExterieurId).equals(Optional.of(capitaineExterieurId))) {
             throw new RegleMetierException("La feuille doit être signée par les capitaines inscrits");
         }
         statut = StatutFeuille.CLOTUREE;
@@ -454,23 +399,10 @@ public class FeuilleDeMatch extends AggregateRoot {
 
     // ---------------------------------------------------------------- internals
 
-    private Sanction ajouterSanction(Inscription personne, String code, UUID fauteId, int minute, String motif,
-                                     Instant maintenant) {
-        var sanction = new Sanction(personne.getEquipeId(), personne.getPersonneId(), code, fauteId, minute, motif,
-                personne.isSurTerrain());
-        sanctions.add(sanction);
-        if (ReglesDuMatch.EXCLUSION.equals(code)) {
-            personne.exclure();
-        }
-        record(new SanctionAppliquee(id, matchId, competitionId, sanction.getId(), personne.getEquipeId(),
-                personne.getPersonneId(), code, fauteId, minute, motif, maintenant));
-        return sanction;
-    }
-
-    private void annuler(Sanction sanction, String motif, Instant maintenant) {
-        sanction.annuler();
-        if (ReglesDuMatch.EXCLUSION.equals(sanction.getCode())) {
-            inscrit(sanction.getEquipeId(), sanction.getPersonneId()).reintegrer(sanction.isEtaitSurTerrain());
+    private void annulerSanction(UUID sanctionId, String motif, Instant maintenant) {
+        var sanction = discipline.annuler(sanctionId);
+        if (sanction.isExclusion()) {
+            effectifs.reintegrer(sanction.getEquipeId(), sanction.getPersonneId(), sanction.isEtaitSurTerrain());
         }
         record(new SanctionAnnulee(id, matchId, competitionId, sanction.getId(), sanction.getPersonneId(),
                 sanction.getCode(), motif, maintenant));
@@ -497,14 +429,8 @@ public class FeuilleDeMatch extends AggregateRoot {
                 .or(() -> seance.enTete(equipeDomicileId, equipeExterieurId)).orElse(null);
     }
 
-    private long avertissementsActifs(UUID personneId) {
-        return sanctions.stream().filter(s -> !s.isAnnulee() && s.getPersonneId().equals(personneId)
-                && ReglesDuMatch.AVERTISSEMENT.equals(s.getCode())).count();
-    }
-
     private void verifierEffectifMinimum(UUID equipeId, ReglesDuMatch regles, Instant maintenant) {
-        long surTerrain = inscriptions.stream().filter(i -> i.getEquipeId().equals(equipeId) && i.isSurTerrain()).count();
-        if (surTerrain < regles.joueursMinimum()) {
+        if (effectifs.joueursSurTerrain(equipeId) < regles.joueursMinimum()) {
             arreterMatch("Moins de " + regles.joueursMinimum() + " joueurs sur le terrain (Loi 3)", equipeId, maintenant);
         }
     }
@@ -520,29 +446,9 @@ public class FeuilleDeMatch extends AggregateRoot {
         termineeLe = maintenant;
     }
 
-    private Optional<Sanction> sanctionActive(UUID sanctionId) {
-        return sanctions.stream().filter(s -> !s.isAnnulee() && s.getId().equals(sanctionId)).findFirst();
-    }
-
-    private Inscription inscrit(UUID equipeId, UUID personneId) {
-        return inscriptions.stream()
-                .filter(i -> i.getEquipeId().equals(equipeId) && i.getPersonneId().equals(personneId)).findFirst()
-                .orElseThrow(() -> new RegleMetierException("Cette personne ne figure pas sur la feuille de cette équipe"));
-    }
-
-    /** On the team sheet and not sent off: a sent-off person can receive no new fact. */
-    private Inscription inscritActif(UUID equipeId, UUID personneId) {
+    private boolean actifSurTerrain(UUID equipeId, UUID personneId) {
         exigerEquipeDuMatch(equipeId);
-        var inscrit = inscrit(equipeId, personneId);
-        if (inscrit.isExclu()) {
-            throw new RegleMetierException("Cette personne a été exclue du match");
-        }
-        return inscrit;
-    }
-
-    private Optional<UUID> capitaine(UUID equipeId) {
-        return inscriptions.stream().filter(i -> i.getEquipeId().equals(equipeId) && i.isCapitaine())
-                .map(Inscription::getPersonneId).findFirst();
+        return effectifs.actifSurTerrain(equipeId, personneId);
     }
 
     private UUID adversaire(UUID equipeId) {
@@ -589,7 +495,7 @@ public class FeuilleDeMatch extends AggregateRoot {
     public int tirsAuButReussis(UUID equipeId) { return seance.reussisPar(equipeId); }
     public MotifFin getMotifFin() { return motifFin; }
     public Instant getCoupEnvoiA() { return coupEnvoiA; }
-    public List<Inscription> getInscriptions() { return List.copyOf(inscriptions); }
-    public List<Sanction> getSanctions() { return List.copyOf(sanctions); }
+    public List<Inscription> getInscriptions() { return effectifs.inscriptions(); }
+    public List<Sanction> getSanctions() { return discipline.sanctions(); }
     public List<Reserve> getReserves() { return List.copyOf(reserves); }
 }
