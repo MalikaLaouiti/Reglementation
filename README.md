@@ -15,7 +15,7 @@ Le système permet de :
 
 Chaque match est lié à la version exacte du règlement en vigueur à l'ouverture de sa feuille. On peut donc toujours prouver quelles règles ont été appliquées.
 
-La plateforme fournit l'authentification, les joueurs et les arbitres. Le découpage en microservices est aussi un choix d'apprentissage : Kafka, API gateway, load balancing, sagas et transactions XA.
+La plateforme fournit l'authentification, les joueurs et les arbitres. Le découpage en microservices est aussi un choix d'apprentissage : Kafka, API gateway, load balancing et saga par chorégraphie.
 
 ### Services
 
@@ -179,6 +179,8 @@ powershell -ExecutionPolicy Bypass -File exemples/match.ps1 -Preparer
 
 La page reste accessible sur <http://127.0.0.1:18085/swagger.html> (port 18080 avec Docker Compose, et ajouter `-Url http://127.0.0.1:18080` à la commande) et garde les derniers identifiants.
 
+Pour reprendre un match existant sans relancer le script, cliquer dessus dans la liste **Matchs** : ses identifiants sont remplis, avec un joueur de chaque équipe présent sur le terrain. La liste se filtre par statut.
+
 1. Choisir un service en haut de la page, ouvrir une requête, choisir un exemple, puis **Execute**.
 2. Les identifiants créés (sanction, but, dossier…) s'ajoutent au panneau du haut. Cliquer sur **Remplir** pour les utiliser dans le même service ; changer de service les remplit aussi.
 
@@ -248,6 +250,7 @@ Créer dans Postman des variables avec les noms affichés (`feuilleId`, `domicil
 | Méthode | Suite de l'URL | Body |
 | --- | --- | --- |
 | GET | (rien) | aucun |
+| GET | `/inscriptions` | aucun |
 | POST | `/buts` | `{"equipeCrediteeId":"{{domicileId}}","buteurId":"{{joueurDomicileId}}","minute":12,"typeBut":"NORMAL"}` |
 | POST | `/buts/{butId}/annulation` | `{"motif":"Hors-jeu"}` |
 | POST | `/fautes` | `{"equipeId":"{{exterieurId}}","auteurId":"{{joueurExterieurId}}","minute":30,"codeDecision":"PENALTY","avantage":false}` |
@@ -256,6 +259,14 @@ Créer dans Postman des variables avec les noms affichés (`feuilleId`, `domicil
 | POST | `/fin-periode` | aucun (à appeler 2 fois) |
 | POST | `/cloture` | `{"capitaineDomicileId":"{{capitaineDomicileId}}","capitaineExterieurId":"{{capitaineExterieurId}}"}` |
 | POST | `/rapport` | `{"texte":"Rien à signaler"}` |
+
+Trouver les matchs en cours, du plus récent au plus ancien (50 au maximum) :
+
+```text
+GET http://127.0.0.1:18085/arbitrage/feuilles?statut=EN_COURS
+```
+
+Les autres statuts sont `PREPAREE`, `TERMINEE` et `CLOTUREE`.
 
 #### 4. Suspensions (`discipline-service`)
 

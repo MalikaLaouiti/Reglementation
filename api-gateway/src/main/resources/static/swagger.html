@@ -12,6 +12,8 @@
   header { padding: 12px 20px; background: #f3f5f7; border-bottom: 1px solid #ccc; }
   header button { padding: 6px 12px; margin-right: 6px; cursor: pointer; }
   header button[aria-pressed=true] { font-weight: bold; background: #cfe8d5; }
+  #matchs { max-height: 180px; overflow: auto; margin: 8px 0; }
+  #matchs button { display: block; width: 100%; max-width: 640px; margin-bottom: 4px; text-align: left; }
   #ids { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 14px; margin: 10px 0; }
   #ids label { font-size: 12px; }
   #ids input { display: block; width: 100%; box-sizing: border-box; font-family: monospace; }
@@ -33,7 +35,18 @@
     <div id="historique">Aucune notification</div>
   </details>
   <details open>
-    <summary>Identifiants du match</summary>
+    <summary>Matchs</summary>
+    <select id="statut" aria-label="Statut des matchs">
+      <option value="EN_COURS">En cours</option>
+      <option value="PREPAREE">Préparés</option>
+      <option value="TERMINEE">Terminés, à clôturer</option>
+      <option value="CLOTUREE">Clôturés</option>
+    </select>
+    <button id="actualiser">Actualiser</button>
+    <div id="matchs"></div>
+  </details>
+  <details open>
+    <summary>Identifiants du match choisi</summary>
     <div id="ids"></div>
     <button id="remplir">Remplir les requêtes avec ces identifiants</button>
   </details>
@@ -134,7 +147,7 @@ const enExemples = o => Object.fromEntries(Object.entries(o).map(([nom, value]) 
 
 function remplir(spec, service) {
   const valeurs = { id: ids[ID_DU_SERVICE[service]], equipeId: ids.domicileId, butId: ids.butId,
-    revisionId: ids.revisionId, numero: 1, statut: 'CLOS' };
+    revisionId: ids.revisionId, numero: 1, statut: service === 'arbitrage' ? 'EN_COURS' : 'CLOS' };
   const bodies = corps[service]();
   for (const [chemin, operations] of Object.entries(spec.paths)) {
     for (const [methode, op] of Object.entries(operations)) {
@@ -157,7 +170,9 @@ let requete;
 function lireReponse(res) {
   try {
     if (!res.ok || requete.method !== 'POST') return res;
-    const recu = JSON.parse(res.text), chemin = new URL(requete.url, location.origin).pathname;
+    const chemin = new URL(requete.url, location.origin).pathname;
+    if (chemin.startsWith('/arbitrage/')) listerMatchs(); // the score or the status may have changed
+    const recu = JSON.parse(res.text);
     for (const nom of ['fauteId', 'butId', 'reserveId', 'revisionId']) if (recu[nom]) retenir(nom, recu[nom]);
     if (recu.sanctionId) {
       const envoye = typeof requete.body === 'string' ? JSON.parse(requete.body) : requete.body;
@@ -168,6 +183,53 @@ function lireReponse(res) {
   } catch { /* empty or non-JSON answer: no id to keep */ }
   return res;
 }
+
+// ---- matches: a click fills in the ids
+async function lire(url) {
+  const reponse = await fetch(url);
+  if (!reponse.ok) throw new Error(`code ${reponse.status}`);
+  return reponse.json();
+}
+async function listerMatchs() {
+  const statut = $('statut').value;
+  try {
+    const matchs = await lire(`/arbitrage/feuilles?statut=${statut}`);
+    if (statut !== $('statut').value) return; // another status was chosen meanwhile
+    $('matchs').replaceChildren(...matchs.map(m => {
+      const b = document.createElement('button');
+      const debut = m.coupEnvoiA ? `coup d'envoi ${new Date(m.coupEnvoiA).toLocaleString('fr-FR')}` : 'pas commencé';
+      b.textContent = `${m.scoreDomicile} - ${m.scoreExterieur} · période ${m.periodeCourante} · ${debut} · feuille ${m.id.slice(0, 8)}`;
+      b.setAttribute('aria-pressed', m.id === ids.feuilleId);
+      b.onclick = () => choisir(m);
+      return b;
+    }));
+    if (!matchs.length) $('matchs').textContent = 'Aucun match avec ce statut';
+  } catch (e) {
+    $('matchs').textContent = `Liste indisponible (${e.message}). arbitrage-service est-il lancé ?`;
+  }
+}
+async function choisir(m) {
+  if (m.id === ids.feuilleId) return; // already chosen: keep the sanction and dossier ids received since
+  try {
+    const inscrits = await lire(`/arbitrage/feuilles/${m.id}/inscriptions`);
+    const personne = (equipe, critere) => inscrits.find(i => i.equipeId === equipe && critere(i))?.personneId;
+    const capitaine = i => i.capitaine, joueur = i => i.surTerrain && !i.capitaine;
+    ids = {
+      reglementId: m.reglementId, feuilleId: m.id, matchId: m.matchId, competitionId: m.competitionId,
+      domicileId: m.equipeDomicileId, exterieurId: m.equipeExterieurId,
+      capitaineDomicileId: personne(m.equipeDomicileId, capitaine), capitaineExterieurId: personne(m.equipeExterieurId, capitaine),
+      joueurDomicileId: personne(m.equipeDomicileId, joueur), joueurExterieurId: personne(m.equipeExterieurId, joueur)
+    };
+    garder();
+    for (const nom of NOMS) champs[nom].value = ids[nom] || '';
+    listerMatchs();
+    afficher(courant);
+  } catch (e) {
+    $('message').textContent = `Impossible de lire ce match (${e.message}).`;
+  }
+}
+$('statut').onchange = $('actualiser').onclick = listerMatchs;
+listerMatchs();
 
 let courant = sessionStorage.getItem('service') || 'arbitrage';
 async function afficher(service) {
