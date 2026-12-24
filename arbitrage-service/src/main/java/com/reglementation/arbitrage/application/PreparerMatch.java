@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.reglementation.arbitrage.domain.commun.AccesRefuseException;
 import com.reglementation.arbitrage.domain.commun.EtatInvalideException;
 import com.reglementation.arbitrage.domain.commun.RegleMetierException;
+import com.reglementation.arbitrage.domain.effectif.Inscription;
 import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.feuille.StatutFeuille;
 import com.reglementation.arbitrage.domain.port.DesignationsArbitres;
 import com.reglementation.arbitrage.domain.port.EffectifsEquipes;
 import com.reglementation.arbitrage.domain.port.EventPublisher;
@@ -107,5 +109,16 @@ public class PreparerMatch {
     @Transactional(readOnly = true)
     public FeuilleDeMatch consulter(UUID feuilleId) {
         return modification.charger(feuilleId);
+    }
+
+    /** ponytail: the 50 latest, with two queries per sheet for its score; add paging if more are ever needed. */
+    @Transactional(readOnly = true)
+    public List<FeuilleDeMatch> lister(StatutFeuille statut) {
+        return feuilles.findTop50ByStatutOrderByOuverteLeDesc(statut);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Inscription> inscriptions(UUID feuilleId) {
+        return modification.charger(feuilleId).getInscriptions();
     }
 }

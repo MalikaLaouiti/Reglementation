@@ -94,6 +94,15 @@ class FeuilleDeMatchPersistenceTest {
         assertThat(List.of(f.scoreDomicile(), f.scoreExterieur())).containsExactly(0, 1);
     }
 
+    @Test
+    void les_feuilles_se_listent_par_statut() {
+        em.flush();
+        assertThat(feuilles.findTop50ByStatutOrderByOuverteLeDesc(StatutFeuille.EN_COURS))
+                .extracting(FeuilleDeMatch::getId).contains(id);
+        assertThat(feuilles.findTop50ByStatutOrderByOuverteLeDesc(StatutFeuille.CLOTUREE))
+                .extracting(FeuilleDeMatch::getId).doesNotContain(id);
+    }
+
     /** The API builds its answer after the transaction (open-in-view is off). */
     @Test
     void le_score_se_lit_apres_la_transaction() {

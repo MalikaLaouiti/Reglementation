@@ -16,12 +16,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.reglementation.arbitrage.application.ArbitrerMatch;
 import com.reglementation.arbitrage.application.CloturerMatch;
 import com.reglementation.arbitrage.application.PreparerMatch;
+import com.reglementation.arbitrage.domain.effectif.Inscription;
 import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
+import com.reglementation.arbitrage.domain.feuille.StatutFeuille;
 import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
 import com.reglementation.arbitrage.domain.reserve.TypeReserve;
 import com.reglementation.arbitrage.domain.score.TypeBut;
@@ -107,6 +110,14 @@ class FeuilleDeMatchController {
                     f.getMotifFin() == null ? null : f.getMotifFin().name(), f.getCoupEnvoiA(),
                     f.scoreDomicile(), f.scoreExterieur(), f.tirsAuButReussis(f.getEquipeDomicileId()),
                     f.tirsAuButReussis(f.getEquipeExterieurId()));
+        }
+    }
+
+    record InscriptionResponse(UUID equipeId, UUID personneId, String role, boolean capitaine, boolean surTerrain,
+                               boolean exclu) {
+        static InscriptionResponse from(Inscription i) {
+            return new InscriptionResponse(i.getEquipeId(), i.getPersonneId(), i.getRole().name(), i.isCapitaine(),
+                    i.isSurTerrain(), i.isExclu());
         }
     }
 
@@ -272,6 +283,17 @@ class FeuilleDeMatchController {
     @GetMapping("/{id}")
     FeuilleResponse consulter(@PathVariable UUID id) {
         return FeuilleResponse.from(preparer.consulter(id));
+    }
+
+    /** Open to every authenticated role, like one sheet. Latest first, 50 at most. */
+    @GetMapping
+    List<FeuilleResponse> lister(@RequestParam StatutFeuille statut) {
+        return preparer.lister(statut).stream().map(FeuilleResponse::from).toList();
+    }
+
+    @GetMapping("/{id}/inscriptions")
+    List<InscriptionResponse> inscriptions(@PathVariable UUID id) {
+        return preparer.inscriptions(id).stream().map(InscriptionResponse::from).toList();
     }
 
     private static List<UUID> orEmpty(List<UUID> l) {
