@@ -2,7 +2,7 @@
 # Avant : docker compose --profile arbitrage up --build -d
 # Les services Arbitres et Joueurs de la plateforme n'existent pas ici : le script publie leurs evenements dans Kafka.
 # Option -Suspension : ouvre ensuite le match suivant et verifie que le joueur exclu y est refuse (discipline-service lance).
-# Option -Preparer : s'arrete apres le coup d'envoi et affiche les identifiants a utiliser dans Postman.
+# Option -Preparer : s'arrete apres le coup d'envoi, affiche les identifiants et ouvre Swagger deja rempli.
 param([string]$Url = 'http://127.0.0.1:18085', [switch]$Preparer, [switch]$Suspension)
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [Text.Encoding]::ASCII   # pas de BOM vers Kafka
@@ -80,12 +80,14 @@ Attendre 'reception des licences' {
 Appel Post "$f/coup-envoi" | Out-Null
 
 if ($Preparer) {
-    ([ordered]@{
-        baseUrl = $Url; reglementId = $reglement.id; feuilleId = $feuille.id; matchId = $match
+    $ids = [ordered]@{
+        baseUrl = $Url; reglementId = $reglement.id; feuilleId = $feuille.id; matchId = $match; competitionId = $competition
         domicileId = $domicile; exterieurId = $exterieur
         capitaineDomicileId = $joueursDom[0]; joueurDomicileId = $joueursDom[9]
         capitaineExterieurId = $joueursExt[0]; joueurExterieurId = $joueursExt[9]
-    }).GetEnumerator() | ForEach-Object { '{0,-22} {1}' -f $_.Key, $_.Value }
+    }
+    $ids.GetEnumerator() | ForEach-Object { '{0,-22} {1}' -f $_.Key, $_.Value }
+    Start-Process "$Url/swagger.html?$(($ids.GetEnumerator() | Where-Object Key -ne 'baseUrl' | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join '&')"
     exit 0
 }
 
