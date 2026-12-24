@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<!-- Swagger UI for the three services, with the ids of the current match filled in.
+     exemples/match.ps1 -Preparer opens this page with the ids in the URL. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Réglementation - API</title>
+<!-- The version is the one of org.webjars:swagger-ui in pom.xml -->
+<link rel="stylesheet" href="/webjars/swagger-ui/5.36.0/swagger-ui.css">
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  header { padding: 12px 20px; background: #f3f5f7; border-bottom: 1px solid #ccc; }
+  header button { padding: 6px 12px; margin-right: 6px; cursor: pointer; }
+  header button[aria-pressed=true] { font-weight: bold; background: #cfe8d5; }
+  #ids { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 14px; margin: 10px 0; }
+  #ids label { font-size: 12px; }
+  #ids input { display: block; width: 100%; box-sizing: border-box; font-family: monospace; }
+</style>
+</head>
+<body>
+<header>
+  <nav id="services" aria-label="Services"></nav>
+  <details open>
+    <summary>Identifiants du match</summary>
+    <div id="ids"></div>
+    <button id="remplir">Remplir les requêtes avec ces identifiants</button>
+  </details>
+  <p id="message" role="status"></p>
+</header>
+<div id="swagger"></div>
+<script src="/webjars/swagger-ui/5.36.0/swagger-ui-bundle.js"></script>
+<script>
+const NOMS = ['reglementId', 'feuilleId', 'matchId', 'competitionId', 'domicileId', 'exterieurId',
+  'capitaineDomicileId', 'capitaineExterieurId', 'joueurDomicileId', 'joueurExterieurId',
+  'sanctionDomId', 'sanctionExtId', 'fauteId', 'butId', 'reserveId', 'revisionId', 'dossierId'];
+const ID_DU_SERVICE = { reglement: 'reglementId', arbitrage: 'feuilleId', discipline: 'dossierId' };
+const $ = id => document.getElementById(id);
+
+// ---- ids: from the URL (new match), then kept in the browser
+let ids = JSON.parse(localStorage.getItem('ids') || '{}');
+const recus = new URLSearchParams(location.search);
+if (recus.has('feuilleId')) {
+  ids = Object.fromEntries(NOMS.filter(n => recus.has(n)).map(n => [n, recus.get(n)]));
+  history.replaceState(null, '', location.pathname); // a reload must not erase the ids received since
+}
+const garder = () => localStorage.setItem('ids', JSON.stringify(ids));
+garder();
+const champs = {};
+for (const nom of NOMS) {
+  const label = document.createElement('label'), input = document.createElement('input');
+  input.value = ids[nom] || '';
+  input.oninput = () => { ids[nom] = input.value.trim(); garder(); };
+  label.append(nom, input);
+  $('ids').append(label);
+  champs[nom] = input;
+}
+function retenir(nom, valeur) {
+  ids[nom] = champs[nom].value = valeur;
+  garder();
+  $('message').textContent = `${nom} reçu. Cliquer sur « Remplir » pour l'utiliser dans les requêtes de cette page.`;
+}
+const id = nom => ids[nom] || `${nom} manquant`;
+
+// ---- request bodies: "METHOD path" -> { name: body }
+const contenu = () => ({
+  structure: { nombrePeriodes: 2, dureePeriodeMinutes: 45, joueursSurTerrain: 11, joueursMinimum: 7,
+    remplacantsInscritsMax: 12, remplacementsMax: 5, retourRemplacementAutorise: false },
+  modeleScore: 'BUTS', format: 'CHAMPIONNAT',
+  departage: { methode: 'AUCUNE', nombrePeriodesProlongation: 0, dureePeriodeProlongationMinutes: 0 },
+  decisionsDeJeu: [{ code: 'PENALTY', libelle: 'Penalty' }],
+  sanctions: [{ code: 'AVERTISSEMENT', libelle: 'Carton jaune' }, { code: 'EXCLUSION', libelle: 'Carton rouge' }],
+  avertissementsPourExclusion: 2,
+  bareme: [{ codeSanction: 'EXCLUSION', motif: 'Exclusion', matchsSuspension: 1 }],
+  cumulAvertissements: { seuil: 3, matchsSuspension: 1 },
+  varUtilisee: true, scoreForfait: { vainqueur: 3, perdant: 0 },
+  delais: { confirmationReserveJoursOuvres: 2, reclamationJoursOuvres: 2, appelJours: 7 }, regles: []
+});
+const sanction = (cote, code) => ({ equipeId: id(cote + 'Id'),
+  personneId: id(cote === 'domicile' ? 'joueurDomicileId' : 'joueurExterieurId'), codeSanction: code, minute: 30 });
+const but = cote => ({ equipeCrediteeId: id(cote + 'Id'),
+  buteurId: id(cote === 'domicile' ? 'joueurDomicileId' : 'joueurExterieurId'), minute: 12, typeBut: 'NORMAL' });
+const depot = (cote, type, cible) => ({ matchId: id('matchId'), role: 'ENTRAINEUR', equipeId: id(cote + 'Id'),
+  cible: { type, id: id(cible) }, motif: 'Décision contestée' });
+const texteClub = (cote, texte) => ({ role: 'ENTRAINEUR', equipeId: id(cote + 'Id'), texte });
+
+const corps = {
+  reglement: () => ({
+    'POST /reglements': { 'Règlement': { nom: 'Ligue U19', sport: 'FOOTBALL' } },
+    'POST /reglements/{id}/versions': { 'Brouillon': { dateEffet: '2027-01-01', contenu: contenu() } },
+    'PUT /reglements/{id}/versions/{numero}': { 'Brouillon': { dateEffet: '2027-01-01', contenu: contenu() } }
+  }),
+  arbitrage: () => ({
+    'POST /feuilles': { 'Feuille': { matchId: id('matchId'), competitionId: id('competitionId'),
+      equipeDomicileId: id('domicileId'), equipeExterieurId: id('exterieurId'), reglementId: id('reglementId'), versionReglement: 1 } },
+    'POST /feuilles/{id}/buts': { 'But domicile': but('domicile'), 'But extérieur': but('exterieur') },
+    'POST /feuilles/{id}/buts/{butId}/annulation': { 'Hors-jeu': { motif: 'Hors-jeu' } },
+    'POST /feuilles/{id}/fautes': { 'Penalty': { equipeId: id('exterieurId'), auteurId: id('joueurExterieurId'),
+      minute: 30, codeDecision: 'PENALTY', avantage: false } },
+    'POST /feuilles/{id}/sanctions': {
+      'Carton rouge domicile': sanction('domicile', 'EXCLUSION'), 'Carton rouge extérieur': sanction('exterieur', 'EXCLUSION'),
+      'Carton jaune domicile': sanction('domicile', 'AVERTISSEMENT'), 'Carton jaune extérieur': sanction('exterieur', 'AVERTISSEMENT') },
+    'POST /feuilles/{id}/temps-additionnel': { '3 minutes': { minutes: 3 } },
+    'POST /feuilles/{id}/cloture': { 'Signatures': { capitaineDomicileId: id('capitaineDomicileId'), capitaineExterieurId: id('capitaineExterieurId') } },
+    'POST /feuilles/{id}/rapport': { 'Rapport': { texte: 'Incident après le match' } }
+  }),
+  discipline: () => ({
+    'POST /dossiers': {
+      'Domicile conteste son carton': depot('domicile', 'SANCTION', 'sanctionDomId'),
+      'Extérieur conteste son carton': depot('exterieur', 'SANCTION', 'sanctionExtId'),
+      'Domicile conteste le match': depot('domicile', 'MATCH', 'matchId') },
+    'POST /dossiers/{id}/defenses': { 'Par extérieur': texteClub('exterieur', 'Le contact est réel'), 'Par domicile': texteClub('domicile', 'Le contact est réel') },
+    'POST /dossiers/{id}/instruction': { 'Note': { note: 'Vidéo et rapport étudiés' } },
+    'POST /dossiers/{id}/decision': {
+      'Fondée : annuler le carton': { verdict: 'FONDEE', effet: 'ANNULER_SANCTION', motif: 'Contact inexistant' },
+      'Non fondée': { verdict: 'NON_FONDEE', motif: 'Faute confirmée' } },
+    'POST /dossiers/{id}/appel': { 'Par extérieur': texteClub('exterieur', 'Nous contestons'), 'Par domicile': texteClub('domicile', 'Nous contestons') }
+  })
+};
+
+const enExemples = o => Object.fromEntries(Object.entries(o).map(([nom, value]) => [nom, { summary: nom, value }]));
+
+function remplir(spec, service) {
+  const valeurs = { id: ids[ID_DU_SERVICE[service]], equipeId: ids.domicileId, butId: ids.butId,
+    revisionId: ids.revisionId, numero: 1, statut: 'CLOS' };
+  const bodies = corps[service]();
+  for (const [chemin, operations] of Object.entries(spec.paths)) {
+    for (const [methode, op] of Object.entries(operations)) {
+      for (const p of op.parameters || []) {
+        if (p.name === 'joueurId') {
+          p.examples = enExemples({ 'Joueur domicile': id('joueurDomicileId'), 'Joueur extérieur': id('joueurExterieurId') });
+        } else if (valeurs[p.name]) p.example = valeurs[p.name];
+      }
+      const exemples = bodies[`${methode.toUpperCase()} ${chemin}`];
+      const json = op.requestBody?.content?.['application/json'];
+      if (exemples && json) { delete json.example; json.examples = enExemples(exemples); }
+    }
+  }
+  spec.servers = [{ url: `${location.origin}/${service}` }]; // through the gateway, never the service's own port
+  return spec;
+}
+
+// ---- ids created by the calls
+let requete;
+function lireReponse(res) {
+  try {
+    if (!res.ok || requete.method !== 'POST') return res;
+    const recu = JSON.parse(res.text), chemin = new URL(requete.url, location.origin).pathname;
+    for (const nom of ['fauteId', 'butId', 'reserveId', 'revisionId']) if (recu[nom]) retenir(nom, recu[nom]);
+    if (recu.sanctionId) {
+      const envoye = typeof requete.body === 'string' ? JSON.parse(requete.body) : requete.body;
+      retenir(envoye.equipeId === ids.domicileId ? 'sanctionDomId' : 'sanctionExtId', recu.sanctionId);
+    }
+    const cree = { '/reglement/reglements': 'reglementId', '/arbitrage/feuilles': 'feuilleId', '/discipline/dossiers': 'dossierId' }[chemin];
+    if (cree) retenir(cree, recu.id);
+  } catch { /* empty or non-JSON answer: no id to keep */ }
+  return res;
+}
+
+let courant = sessionStorage.getItem('service') || 'arbitrage';
+async function afficher(service) {
+  courant = service;
+  sessionStorage.setItem('service', service);
+  for (const b of $('services').children) b.setAttribute('aria-pressed', b.dataset.service === service);
+  $('message').textContent = '';
+  $('swagger').replaceChildren();
+  try {
+    const reponse = await fetch(`/${service}/v3/api-docs`);
+    if (!reponse.ok) throw new Error(`code ${reponse.status}`);
+    const spec = remplir(await reponse.json(), service);
+    if (service !== courant) return; // another service was chosen meanwhile
+    const zone = document.createElement('div'); // a new node each time: React mounts only once per node
+    $('swagger').replaceChildren(zone);
+    SwaggerUIBundle({
+      spec, domNode: zone, tryItOutEnabled: true, defaultModelsExpandDepth: -1, validatorUrl: null,
+      requestInterceptor: r => (requete = r), responseInterceptor: lireReponse
+    });
+  } catch (e) {
+    $('message').textContent = `${service}-service ne répond pas (${e.message}). Est-il lancé et inscrit dans Eureka ?`;
+  }
+}
+for (const service of Object.keys(ID_DU_SERVICE)) {
+  const b = document.createElement('button');
+  b.textContent = `${service}-service`;
+  b.dataset.service = service;
+  b.onclick = () => afficher(service);
+  $('services').append(b);
+}
+$('remplir').onclick = () => afficher(courant);
+afficher(courant);
+</script>
+</body>
+</html>
