@@ -140,7 +140,11 @@ services:
       KAFKA_BOOTSTRAP: kafka:29092
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: 1025
+      EUREKA_URL: http://discovery-server:8761/eureka
+      AUTH_ISSUER_URI: ${AUTH_ISSUER_URI:?set it in .env}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE-sans-jwt}
     depends_on:
+      discovery-server: { condition: service_started }
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }
       mailpit: { condition: service_started }

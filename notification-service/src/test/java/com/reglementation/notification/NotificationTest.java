@@ -5,24 +5,33 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** Events in, emails out, on real PostgreSQL; skipped without Docker. The listeners are called directly, without Kafka. */
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(properties = {"spring.kafka.listener.auto-startup=false", "spring.kafka.admin.auto-create=false"})
+@SpringBootTest(properties = {"eureka.client.enabled=false", "spring.kafka.listener.auto-startup=false",
+        "spring.kafka.admin.auto-create=false"})
+@AutoConfigureMockMvc
 class NotificationTest {
 
     @Container
@@ -35,6 +44,8 @@ class NotificationTest {
     ContactsListener contacts;
     @Autowired
     DisciplineListener discipline;
+    @Autowired
+    MockMvc http;
 
     final UUID joueur = UUID.randomUUID();
     final UUID equipe = UUID.randomUUID();
@@ -72,6 +83,17 @@ class NotificationTest {
     void sans_contact_connu_rien_n_est_envoye() throws Exception {
         discipline.on(suspension());
         verify(mail, never()).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void seule_l_administration_lit_l_historique() throws Exception {
+        discipline.on(suspension());
+
+        http.perform(get("/notifications")).andExpect(status().isUnauthorized());
+        http.perform(get("/notifications").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_JOUEUR"))))
+                .andExpect(status().isForbidden());
+        http.perform(get("/notifications").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATION"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].sujet").value("Vous êtes suspendu(e)"));
     }
 
     private void contact(String personneId, String email) throws Exception {

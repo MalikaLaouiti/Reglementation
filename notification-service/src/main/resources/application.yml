@@ -1,3 +1,5 @@
+server:
+  port: ${PORT:8085}
 spring:
   application:
     name: notification-service
@@ -5,6 +7,11 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/notification_db}
     username: ${SPRING_DATASOURCE_USERNAME:notification}
     password: ${SPRING_DATASOURCE_PASSWORD:}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}   # platform Auth; resolved on first token
   mail:
     host: ${SPRING_MAIL_HOST:localhost}
     port: ${SPRING_MAIL_PORT:1025}
@@ -29,3 +36,14 @@ app:
     discipline-topic: discipline.evenements.v1
     joueurs-topic: ${JOUEURS_TOPIC:joueurs.evenements.v1}   # to confirm with the platform team
     partitions: 6
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${random.uuid}
+management:
+  health:
+    mail:
+      enabled: false              # a mail server that is down must not take the API out of Eureka
