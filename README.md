@@ -26,7 +26,7 @@ La plateforme fournit l'authentification, les joueurs et les arbitres. Le décou
 | `reglement-service` | Règlements et versions | 8081 | Développé |
 | `arbitrage-service` | Feuille de match et score | 8082 | Développé |
 | `discipline-service` | Réclamations, décisions et suspensions | 8084 | En cours : suspensions, dossiers |
-| `notification-service` | Emails aux personnes concernées | aucun | Développé |
+| `notification-service` | Emails et notifications à l'écran | 8085 | Développé |
 
 ## Technologies
 
@@ -59,13 +59,14 @@ flowchart LR
     k -->|suspensions, décisions| arb
     dis --> ddb[(discipline_db)]
     k -->|suspensions, décisions, contacts| notif[notification-service]
+    gw --> notif
     notif --> ndb[(notification_db)]
     notif -->|emails| mail[Mailpit]
 ```
 
 ### Gateway, Eureka et load balancing
 
-Le client n'appelle que `api-gateway`. Les services s'enregistrent dans Eureka, et la gateway route `/reglement/**`, `/arbitrage/**` et `/discipline/**` vers des adresses `lb://`. Les requêtes sont ainsi réparties entre les instances d'un même service.
+Le client n'appelle que `api-gateway`. Les services s'enregistrent dans Eureka, et la gateway route `/reglement/**`, `/arbitrage/**`, `/discipline/**` et `/notification/**` vers des adresses `lb://`. Les requêtes sont ainsi réparties entre les instances d'un même service.
 
 La gateway ajoute aussi un `X-Correlation-Id` à chaque requête. Cet identifiant est repris dans les événements Kafka pour suivre une action de bout en bout.
 
@@ -150,6 +151,7 @@ powershell -ExecutionPolicy Bypass -File lancer.ps1 api-gateway
 | `reglement-service` | 18081 |
 | `arbitrage-service` | 18082 |
 | `discipline-service` | 18084 |
+| `notification-service` | 18086 |
 
 Après une modification du code, `Ctrl + C` puis la même commande relance le service.
 
@@ -375,9 +377,9 @@ GET http://127.0.0.1:18085/discipline/dossiers?statut=CLOS
 
 Autres effets : `REJOUER_MATCH`, `FORFAIT` (avec `equipeId`), `SUSPENDRE` (avec `equipeId`, `personneId`, `matchsSuspension`). `REJOUER_MATCH` et `FORFAIT` sont publiés dans `DecisionRendue`, mais ne changent pas encore le score.
 
-#### 6. Emails (`notification-service`)
+#### 6. Notifications (`notification-service`)
 
-Ce service n'a pas d'API : il lit Kafka et envoie les emails. En local, **Mailpit** les intercepte, et rien ne sort de la machine : <http://127.0.0.1:18025>.
+Ce service lit Kafka et envoie les emails. En local, **Mailpit** les intercepte, et rien ne sort de la machine : <http://127.0.0.1:18025>.
 
 | Événement | Destinataire |
 | --- | --- |
@@ -386,6 +388,14 @@ Ce service n'a pas d'API : il lit Kafka et envoie les emails. En local, **Mailpi
 | `DecisionRendue` | Les entraîneurs du club déposant |
 
 Un carton rouge donne un seul email, celui de la suspension. Les adresses viennent de l'événement `ContactMisAJour` du service Joueurs, publié ici par `match.ps1` (contrat à confirmer avec la plateforme). Sans adresse connue, rien n'est envoyé. La table `notification` garde l'historique et évite les doublons.
+
+La page Swagger affiche aussi chaque nouvelle notification dans un **toast**, et l'historique sous la **cloche**. Elle interroge toutes les 3 secondes :
+
+```text
+GET http://127.0.0.1:18085/notification/notifications
+```
+
+La réponse contient les 50 dernières notifications, de tous les destinataires : la requête est réservée au rôle `ADMINISTRATION`.
 
 #### 7. Erreurs à provoquer
 

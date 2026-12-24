@@ -15,11 +15,23 @@
   #ids { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 14px; margin: 10px 0; }
   #ids label { font-size: 12px; }
   #ids input { display: block; width: 100%; box-sizing: border-box; font-family: monospace; }
+  #cloche { position: absolute; top: 12px; right: 20px; z-index: 2; background: #fff; border: 1px solid #ccc; border-radius: 6px; }
+  #cloche summary { padding: 6px 12px; cursor: pointer; list-style: none; }
+  #nouvelles:not(:empty) { background: #b3261e; color: #fff; border-radius: 10px; padding: 1px 7px; font-size: 12px; }
+  #historique { width: 360px; max-height: 60vh; overflow: auto; border-top: 1px solid #ccc; }
+  #toasts { position: fixed; bottom: 20px; right: 20px; z-index: 3; width: 340px; }
+  #toasts article { background: #1f2933; color: #fff; border-radius: 6px; margin-top: 8px; }
+  article.notif { padding: 10px 14px; font-size: 14px; border-bottom: 1px solid #eee; }
+  article.notif p { margin: 4px 0; white-space: pre-line; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
 <header>
   <nav id="services" aria-label="Services"></nav>
+  <details id="cloche">
+    <summary>🔔 Notifications <span id="nouvelles"></span></summary>
+    <div id="historique">Aucune notification</div>
+  </details>
   <details open>
     <summary>Identifiants du match</summary>
     <div id="ids"></div>
@@ -28,6 +40,7 @@
   <p id="message" role="status"></p>
 </header>
 <div id="swagger"></div>
+<div id="toasts" role="status"></div>
 <script src="/webjars/swagger-ui/5.36.0/swagger-ui-bundle.js"></script>
 <script>
 const NOMS = ['reglementId', 'feuilleId', 'matchId', 'competitionId', 'domicileId', 'exterieurId',
@@ -187,6 +200,39 @@ for (const service of Object.keys(ID_DU_SERVICE)) {
 }
 $('remplir').onclick = () => afficher(courant);
 afficher(courant);
+
+// ---- notifications: the page asks every 3 s, so any instance of the service can answer
+function carte(n) {
+  const a = document.createElement('article');
+  a.className = 'notif';
+  const lignes = [n.texte, `→ ${n.destinataires || 'aucun contact connu, email non envoyé'}`, new Date(n.creeeLe).toLocaleString('fr-FR')];
+  const titre = document.createElement('strong');
+  titre.textContent = n.sujet;
+  a.append(titre, ...lignes.map(l => { const p = document.createElement('p'); p.textContent = l; return p; }));
+  return a;
+}
+let vues = null, nonLues = 0; // null until the first answer: old notifications give no toast
+async function relever() {
+  try {
+    if (document.hidden) return; // they are shown when the user comes back
+    const reponse = await fetch('/notification/notifications');
+    if (!reponse.ok) return; // service not started: try again later
+    const liste = await reponse.json();
+    const nouvelles = vues ? liste.filter(n => !vues.has(n.id)) : [];
+    if (vues && !nouvelles.length) return;
+    vues = new Set(liste.map(n => n.id));
+    if (liste.length) $('historique').replaceChildren(...liste.map(carte));
+    for (const n of nouvelles.reverse()) {
+      const toast = carte(n);
+      $('toasts').append(toast);
+      setTimeout(() => toast.remove(), 8000);
+    }
+    if (!$('cloche').open) nonLues += nouvelles.length;
+    $('nouvelles').textContent = nonLues || '';
+  } catch { /* gateway restarting: try again later */ } finally { setTimeout(relever, 3000); }
+}
+$('cloche').ontoggle = () => { if ($('cloche').open) { nonLues = 0; $('nouvelles').textContent = ''; } };
+relever();
 </script>
 </body>
 </html>
