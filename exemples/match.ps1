@@ -67,6 +67,10 @@ Publier 'arbitre.evenements.v1' (Evenement 'ArbitreDesigne' $match @{ matchId = 
 $effectifs = @($domicile, $exterieur | ForEach-Object { Evenement 'EntraineurAffecte' $null @{ entraineurId = 'utilisateur-test'; equipeId = $_ } })
 $effectifs += $joueursDom | ForEach-Object { Evenement 'LicenceValidee' $null @{ joueurId = $_; equipeId = $domicile } }
 $effectifs += $joueursExt | ForEach-Object { Evenement 'LicenceValidee' $null @{ joueurId = $_; equipeId = $exterieur } }
+$effectifs += Evenement 'ContactMisAJour' $null @{ personneId = 'utilisateur-test'; email = 'entraineur@exemple.test' }
+$effectifs += 0..10 | ForEach-Object {
+    Evenement 'ContactMisAJour' $null @{ personneId = $joueursDom[$_]; email = "domicile$($_ + 1)@exemple.test" }
+    Evenement 'ContactMisAJour' $null @{ personneId = $joueursExt[$_]; email = "exterieur$($_ + 1)@exemple.test" } }
 Publier 'joueurs.evenements.v1' $effectifs
 
 Write-Host '3. Feuille de match : ouverture, compositions, coup d''envoi'

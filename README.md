@@ -11,7 +11,7 @@ Le système permet de :
 - clôturer le match avec un score officiel et signé ;
 - suivre les suspensions des joueurs ;
 - contester une sanction ou un résultat ;
-- notifier les personnes concernées (prévu).
+- notifier par email les personnes concernées.
 
 Chaque match est lié à la version exacte du règlement en vigueur à l'ouverture de sa feuille. On peut donc toujours prouver quelles règles ont été appliquées.
 
@@ -26,7 +26,7 @@ La plateforme fournit l'authentification, les joueurs et les arbitres. Le décou
 | `reglement-service` | Règlements et versions | 8081 | Développé |
 | `arbitrage-service` | Feuille de match et score | 8082 | Développé |
 | `discipline-service` | Réclamations, décisions et suspensions | 8084 | En cours : suspensions, dossiers |
-| `notification-service` | Emails aux personnes concernées | 8085 | Prévu |
+| `notification-service` | Emails aux personnes concernées | aucun | Développé |
 
 ## Technologies
 
@@ -58,7 +58,9 @@ flowchart LR
     dis -->|suspensions, décisions| k
     k -->|suspensions, décisions| arb
     dis --> ddb[(discipline_db)]
-    k -.-> notif[notification-service<br/>prévu]
+    k -->|suspensions, décisions, contacts| notif[notification-service]
+    notif --> ndb[(notification_db)]
+    notif -->|emails| mail[Mailpit]
 ```
 
 ### Gateway, Eureka et load balancing
@@ -112,9 +114,9 @@ Docker Compose lance Kafka, PostgreSQL et les services :
 copy .env.example .env    # la première fois, puis renseigner les valeurs
 
 # Créer les jars, copiés ensuite dans les images
-foreach ($s in 'discovery-server','api-gateway','reglement-service','arbitrage-service','discipline-service') { Push-Location $s; .\mvnw.cmd -q package -DskipTests; Pop-Location }
+foreach ($s in 'discovery-server','api-gateway','reglement-service','arbitrage-service','discipline-service','notification-service') { Push-Location $s; .\mvnw.cmd -q package -DskipTests; Pop-Location }
 
-docker compose --profile discipline up --build -d
+docker compose --profile all up --build -d
 ```
 
 Ajouter `--scale arbitrage-service=2` pour essayer le load balancing.
@@ -126,8 +128,8 @@ Les ports ne sont ouverts que sur la machine locale. Parmi les services, seule l
 Pour développer, seuls Kafka, PostgreSQL et Kafka UI restent dans Docker. Le script `lancer.ps1` démarre un service avec Maven : il lit les mots de passe dans `.env`, règle les ports et active le profil `sans-jwt`.
 
 ```powershell
-docker compose --profile discipline down    # arrêter d'abord les services lancés par Docker
-docker compose up -d kafka postgres kafka-ui
+docker compose --profile all down    # arrêter d'abord les services lancés par Docker
+docker compose up -d kafka postgres kafka-ui mailpit
 ```
 
 Lancer ensuite chaque service dans son propre terminal, dans cet ordre :
@@ -137,6 +139,7 @@ powershell -ExecutionPolicy Bypass -File lancer.ps1 discovery-server
 powershell -ExecutionPolicy Bypass -File lancer.ps1 reglement-service
 powershell -ExecutionPolicy Bypass -File lancer.ps1 arbitrage-service
 powershell -ExecutionPolicy Bypass -File lancer.ps1 discipline-service
+powershell -ExecutionPolicy Bypass -File lancer.ps1 notification-service
 powershell -ExecutionPolicy Bypass -File lancer.ps1 api-gateway
 ```
 
@@ -372,7 +375,19 @@ GET http://127.0.0.1:18085/discipline/dossiers?statut=CLOS
 
 Autres effets : `REJOUER_MATCH`, `FORFAIT` (avec `equipeId`), `SUSPENDRE` (avec `equipeId`, `personneId`, `matchsSuspension`). `REJOUER_MATCH` et `FORFAIT` sont publiés dans `DecisionRendue`, mais ne changent pas encore le score.
 
-#### 6. Erreurs à provoquer
+#### 6. Emails (`notification-service`)
+
+Ce service n'a pas d'API : il lit Kafka et envoie les emails. En local, **Mailpit** les intercepte, et rien ne sort de la machine : <http://127.0.0.1:18025>.
+
+| Événement | Destinataire |
+| --- | --- |
+| `SuspensionPrononcee` | Le joueur suspendu |
+| `SuspensionAnnulee` | Le joueur |
+| `DecisionRendue` | Les entraîneurs du club déposant |
+
+Un carton rouge donne un seul email, celui de la suspension. Les adresses viennent de l'événement `ContactMisAJour` du service Joueurs, publié ici par `match.ps1` (contrat à confirmer avec la plateforme). Sans adresse connue, rien n'est envoyé. La table `notification` garde l'historique et évite les doublons.
+
+#### 7. Erreurs à provoquer
 
 | Action | Réponse attendue |
 | --- | --- |
