@@ -40,6 +40,13 @@ services:
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
     depends_on:
       kafka: { condition: service_healthy }
+
+  mailpit:                 # catches every email: nothing leaves the machine
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:18025:8025"                 # web page
+      - "127.0.0.1:${MAIL_PORT:-11025}:1025"   # SMTP
+
   postgres:
     image: postgres:17-alpine
     command: postgres -c max_prepared_transactions=20   # XA in discipline-service
@@ -122,6 +129,21 @@ services:
       kafka: { condition: service_healthy }
       discovery-server: { condition: service_started }
     # no "ports": reached through the gateway only, so --scale works
+
+  notification-service:
+    build: ./notification-service
+    profiles: [notification, all]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification_db
+      SPRING_DATASOURCE_USERNAME: notification
+      SPRING_DATASOURCE_PASSWORD: ${NOTIFICATION_DB_PASSWORD:?set it in .env}
+      KAFKA_BOOTSTRAP: kafka:29092
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: 1025
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      mailpit: { condition: service_started }
 
 volumes:
   pgdata:
