@@ -29,13 +29,16 @@ class DisciplineListener {
     private final JdbcTemplate jdbc;
     private final JavaMailSender mail;
     private final String expediteur;
+    private final String administration;
 
     DisciplineListener(ObjectMapper json, JdbcTemplate jdbc, JavaMailSender mail,
-                       @Value("${app.expediteur}") String expediteur) {
+                       @Value("${app.expediteur}") String expediteur,
+                       @Value("${app.administration}") String administration) {
         this.json = json;
         this.jdbc = jdbc;
         this.mail = mail;
         this.expediteur = expediteur;
+        this.administration = administration;
     }
 
     @KafkaListener(topics = "${app.kafka.discipline-topic}")
@@ -49,6 +52,12 @@ class DisciplineListener {
                             .formatted(p.required("matchsPrononces").asInt(), motif(p)));
             case "SuspensionAnnulee" -> notifier(env, joueur(p), "Votre suspension est annulée",
                     "Vous pouvez de nouveau jouer, sauf autre suspension en cours. Motif : " + motif(p));
+            case "ReclamationDeposee" -> { // a new dossier, or an appeal (second instance)
+                boolean appel = p.required("instance").asInt() == 2;
+                notifier(env, List.of(administration), appel ? "Appel à traiter" : "Nouveau dossier à traiter",
+                        "Dossier %s (%s), à instruire."
+                                .formatted(p.required("aggregateId").asText(), typeDossier(p)));
+            }
             case "DecisionRendue" -> {
                 if (!p.hasNonNull("equipeDeposanteId")) return; // opened by the referee's report: no club filed it
                 notifier(env, entraineurs(p), "Décision sur votre réclamation", "Votre réclamation est %s. Motif : %s%s"
@@ -98,6 +107,17 @@ class DisciplineListener {
             case "CUMUL_AVERTISSEMENTS" -> "cumul de cartons jaunes";
             case "DECISION" -> "décision de la commission de discipline";
             default -> motif;
+        };
+    }
+
+    private static String typeDossier(JsonNode p) {
+        var type = p.required("typeDossier").asText();
+        return switch (type) {
+            case "APPEL_SANCTION" -> "sanction contestée";
+            case "RECLAMATION" -> "réclamation";
+            case "RESERVE_QUALIFICATION", "RESERVE_TECHNIQUE" -> "réserve confirmée";
+            case "RAPPORT_ARBITRE" -> "rapport de l'arbitre";
+            default -> type;
         };
     }
 

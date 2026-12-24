@@ -80,6 +80,20 @@ class NotificationTest {
     }
 
     @Test
+    void administration_prevenue_d_un_dossier_puis_de_son_appel() throws Exception {
+        var depot = "{\"aggregateId\":\"%s\",\"typeDossier\":\"APPEL_SANCTION\",\"instance\":%d}";
+        var dossier = UUID.randomUUID();
+        discipline.on(evenement("ReclamationDeposee", depot.formatted(dossier, 1)));
+        discipline.on(evenement("ReclamationDeposee", depot.formatted(dossier, 2)));
+
+        var envoyes = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mail, times(2)).send(envoyes.capture());
+        assertThat(envoyes.getAllValues()).extracting(SimpleMailMessage::getSubject)
+                .containsExactly("Nouveau dossier à traiter", "Appel à traiter");
+        assertThat(envoyes.getValue().getTo()).containsExactly("administration@exemple.test");
+    }
+
+    @Test
     void sans_contact_connu_rien_n_est_envoye() throws Exception {
         discipline.on(suspension());
         verify(mail, never()).send(any(SimpleMailMessage.class));

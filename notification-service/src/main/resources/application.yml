@@ -32,6 +32,7 @@ spring:
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 app:
   expediteur: ${MAIL_FROM:reglementation@exemple.test}
+  administration: ${MAIL_ADMINISTRATION:administration@exemple.test}   # new dossiers
   kafka:
     discipline-topic: discipline.evenements.v1
     joueurs-topic: ${JOUEURS_TOPIC:joueurs.evenements.v1}   # to confirm with the platform team

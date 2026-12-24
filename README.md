@@ -397,8 +397,9 @@ Ce service lit Kafka et envoie les emails. En local, **Mailpit** les intercepte,
 | `SuspensionPrononcee` | Le joueur suspendu |
 | `SuspensionAnnulee` | Le joueur |
 | `DecisionRendue` | Les entraîneurs du club déposant |
+| `ReclamationDeposee` | L'administration : nouveau dossier ou appel à traiter |
 
-Un carton rouge donne un seul email, celui de la suspension. Les adresses viennent de l'événement `ContactMisAJour` du service Joueurs, publié ici par `match.ps1` (contrat à confirmer avec la plateforme). Sans adresse connue, rien n'est envoyé. La table `notification` garde l'historique et évite les doublons.
+Un carton rouge donne un seul email, celui de la suspension. L'adresse de l'administration se règle avec `MAIL_ADMINISTRATION`. Les autres adresses viennent de l'événement `ContactMisAJour` du service Joueurs, publié ici par `match.ps1` (contrat à confirmer avec la plateforme). Sans adresse connue, rien n'est envoyé. La table `notification` garde l'historique et évite les doublons.
 
 La page Swagger affiche aussi chaque nouvelle notification dans un **toast**, et l'historique sous la **cloche**. Elle interroge toutes les 3 secondes :
 
