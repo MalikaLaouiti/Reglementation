@@ -164,6 +164,21 @@ powershell -ExecutionPolicy Bypass -File exemples/match.ps1
 powershell -ExecutionPolicy Bypass -File exemples/match.ps1 -Url http://127.0.0.1:18080
 ```
 
+### Tester avec Swagger
+
+La gateway sert une page Swagger qui regroupe les trois services. Cette commande prépare un match et ouvre la page avec ses identifiants déjà remplis :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File exemples/match.ps1 -Preparer
+```
+
+La page reste accessible sur <http://127.0.0.1:18085/swagger.html> (port 18080 avec Docker Compose, et ajouter `-Url http://127.0.0.1:18080` à la commande) et garde les derniers identifiants.
+
+1. Choisir un service en haut de la page, ouvrir une requête, choisir un exemple, puis **Execute**.
+2. Les identifiants créés (sanction, but, dossier…) s'ajoutent au panneau du haut. Cliquer sur **Remplir** pour les utiliser dans le même service ; changer de service les remplit aussi.
+
+La page fonctionne avec le profil `sans-jwt` seulement.
+
 ### Tester avec Postman
 
 Toutes les requêtes passent par la gateway : `http://127.0.0.1:18085` avec `lancer.ps1`, ou `http://127.0.0.1:18080` avec Docker Compose. Dans Postman, choisir **Auth > No Auth** et **Body > raw > JSON**.
@@ -223,7 +238,7 @@ L'arbitre et les licences arrivent par Kafka. Ce script les publie, prépare un 
 powershell -ExecutionPolicy Bypass -File exemples/match.ps1 -Preparer
 ```
 
-Créer dans Postman des variables avec les noms affichés (`feuilleId`, `domicileId`, `joueurDomicileId`…). Les URL ci-dessous commencent par `/arbitrage/feuilles/{{feuilleId}}` :
+Créer dans Postman des variables avec les noms affichés (`feuilleId`, `domicileId`, `joueurDomicileId`…). Ces variables servent dans les bodies. Les URL ci-dessous commencent par `http://127.0.0.1:18085/arbitrage/feuilles/ID_FEUILLE`, où `ID_FEUILLE` est à remplacer par le `feuilleId` affiché :
 
 | Méthode | Suite de l'URL | Body |
 | --- | --- | --- |
@@ -274,20 +289,86 @@ Un dossier passe par `DEPOSE` → `INSTRUIT` → `DECIDE` → `CLOS`. Il se dép
 
 Le rapport de l'arbitre (`/rapport` sur la feuille) ouvre un dossier tout seul. Un but ne se conteste pas : après le match, les décisions de fait sont définitives.
 
-Exemple : faire annuler un carton rouge. Sur la feuille préparée par `match.ps1 -Preparer`, donner une sanction `EXCLUSION` à `{{joueurDomicileId}}` (équipe `{{domicileId}}`), copier `sanctionId`, puis terminer les 2 périodes et clôturer.
+**Parcours de test complet.** Lancer `match.ps1 -Preparer`, puis envoyer les requêtes dans l'ordre. Dans les URL, remplacer les mots en majuscules :
 
-1. Déposer :
+| À remplacer | Valeur |
+| --- | --- |
+| `ID_FEUILLE` | `feuilleId`, affiché par le script |
+| `ID_JOUEUR_DOMICILE`, `ID_JOUEUR_EXTERIEUR` | `joueurDomicileId`, `joueurExterieurId`, affichés par le script |
+| `ID_DOSSIER` | `id` dans la réponse au dépôt du dossier |
+
+Les événements passent par Kafka : si une suspension manque, ou si le dépôt répond `409` juste après la clôture, réessayer après quelques secondes.
+
+**a. Donner un carton rouge à chaque équipe**
+
+```text
+POST http://127.0.0.1:18085/arbitrage/feuilles/ID_FEUILLE/sanctions
+```
+
+Envoyer ces deux bodies l'un après l'autre, et copier chaque `sanctionId` reçu dans les variables `sanctionDomId` et `sanctionExtId` :
+
+```json
+{ "equipeId": "{{domicileId}}", "personneId": "{{joueurDomicileId}}", "codeSanction": "EXCLUSION", "minute": 30 }
+```
+
+```json
+{ "equipeId": "{{exterieurId}}", "personneId": "{{joueurExterieurId}}", "codeSanction": "EXCLUSION", "minute": 35 }
+```
+
+Vérifier la suspension (`matchsRestants` vaut 1) :
+
+```text
+GET http://127.0.0.1:18085/discipline/suspensions?joueurId=ID_JOUEUR_DOMICILE
+```
+
+**b. Terminer le match** : `fin-periode` 2 fois sans body, puis `cloture`
+
+```text
+POST http://127.0.0.1:18085/arbitrage/feuilles/ID_FEUILLE/fin-periode
+POST http://127.0.0.1:18085/arbitrage/feuilles/ID_FEUILLE/cloture
+```
+
+```json
+{ "capitaineDomicileId": "{{capitaineDomicileId}}", "capitaineExterieurId": "{{capitaineExterieurId}}" }
+```
+
+**c. Réclamation acceptée**
+
+```text
+POST http://127.0.0.1:18085/discipline/dossiers
+```
 
 ```json
 { "matchId": "{{matchId}}", "role": "ENTRAINEUR", "equipeId": "{{domicileId}}",
-  "cible": { "type": "SANCTION", "id": "{{sanctionId}}" }, "motif": "Le joueur n'a pas touché l'adversaire" }
+  "cible": { "type": "SANCTION", "id": "{{sanctionDomId}}" }, "motif": "Le joueur n'a pas touché l'adversaire" }
 ```
 
-2. Instruire : `{ "note": "Vidéo et rapport étudiés" }`
-3. Décider : `{ "verdict": "FONDEE", "effet": "ANNULER_SANCTION", "motif": "Contact inexistant" }`
-4. `GET /discipline/suspensions?joueurId={{joueurDomicileId}}` renvoie une liste vide, et `arbitrage-service` marque la sanction annulée sur la feuille (événement `SanctionAnnulee`).
+| POST | Body | Statut |
+| --- | --- | --- |
+| `http://127.0.0.1:18085/discipline/dossiers/ID_DOSSIER/defenses` | `{"role":"ENTRAINEUR","equipeId":"{{exterieurId}}","texte":"Le contact est réel"}` | `DEPOSE` |
+| `http://127.0.0.1:18085/discipline/dossiers/ID_DOSSIER/instruction` | `{"note":"Vidéo et rapport étudiés"}` | `INSTRUIT` |
+| `http://127.0.0.1:18085/discipline/dossiers/ID_DOSSIER/decision` | `{"verdict":"FONDEE","effet":"ANNULER_SANCTION","motif":"Contact inexistant"}` | `CLOS` |
 
-Pour refuser : `{ "verdict": "NON_FONDEE", "motif": "..." }` (ou `IRRECEVABLE`). Le club peut alors faire appel avec `{ "role": "ENTRAINEUR", "equipeId": "{{domicileId}}", "texte": "..." }`.
+La liste des suspensions de `ID_JOUEUR_DOMICILE` est maintenant vide, et `arbitrage-service` marque la sanction annulée sur la feuille (événement `SanctionAnnulee`).
+
+**d. Réclamation refusée, puis appel** : déposer un nouveau dossier comme en c, avec `{{exterieurId}}` et `{{sanctionExtId}}`, et utiliser son `id`
+
+| POST | Body | Statut |
+| --- | --- | --- |
+| `http://127.0.0.1:18085/discipline/dossiers/ID_DOSSIER/instruction` | `{"note":"Étudié"}` | `INSTRUIT` |
+| `http://127.0.0.1:18085/discipline/dossiers/ID_DOSSIER/decision` | `{"verdict":"NON_FONDEE","motif":"Faute confirmée"}` | `DECIDE` |
+| `http://127.0.0.1:18085/discipline/dossiers/ID_DOSSIER/appel` | `{"role":"ENTRAINEUR","equipeId":"{{exterieurId}}","texte":"Nous contestons"}` | `DEPOSE`, `instance` 2 |
+| `http://127.0.0.1:18085/discipline/dossiers/ID_DOSSIER/instruction` | `{"note":"Réexaminé"}` | `INSTRUIT` |
+| `http://127.0.0.1:18085/discipline/dossiers/ID_DOSSIER/decision` | `{"verdict":"NON_FONDEE","motif":"Décision confirmée"}` | `CLOS` |
+
+La suspension de `ID_JOUEUR_EXTERIEUR` est toujours en cours. Le verdict `IRRECEVABLE` se traite comme `NON_FONDEE`.
+
+**e. Vérifier l'historique**
+
+```text
+GET http://127.0.0.1:18085/discipline/dossiers/ID_DOSSIER/journal
+GET http://127.0.0.1:18085/discipline/dossiers?statut=CLOS
+```
 
 Autres effets : `REJOUER_MATCH`, `FORFAIT` (avec `equipeId`), `SUSPENDRE` (avec `equipeId`, `personneId`, `matchsSuspension`). `REJOUER_MATCH` et `FORFAIT` sont publiés dans `DecisionRendue`, mais ne changent pas encore le score.
 
