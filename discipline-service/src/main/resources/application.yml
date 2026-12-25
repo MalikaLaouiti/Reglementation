@@ -47,6 +47,10 @@ app:
     arbitrage-topic: arbitrage.evenements.v1
     platform:
       joueurs-topic: ${JOUEURS_TOPIC:joueurs.evenements.v1}   # to confirm with the platform team
+  ia:                                # optional AI assistant: off while one of the three values is empty
+    url: ${IA_URL:}                  # full "chat/completions" address of the provider
+    cle: ${IA_CLE:}
+    modele: ${IA_MODELE:}
   outbox:
     poll-ms: 200
 eureka:

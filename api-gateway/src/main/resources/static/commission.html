@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<!-- Discipline committee and its assistant. Works with the sans-jwt profile only, like swagger.html. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commission de discipline - Réglementation</title>
+<link rel="stylesheet" href="/commun.css">
+<style>
+  .bureau { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 16px; align-items: start; }
+  #liste button { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
+  #liste button[aria-pressed=true] { border-color: var(--vert); background: var(--vert-clair); }
+  #liste small { display: block; color: var(--doux); }
+  blockquote { margin: 0 0 10px; padding: 8px 14px; border-left: 4px solid var(--trait); background: var(--fond); white-space: pre-line; overflow-wrap: anywhere; }
+  .deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  #analyse { border: 2px solid var(--exterieur); }
+  #analyse ul { margin: 0; padding-left: 20px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 13px; font-weight: 600; background: var(--fond); border: 1px solid var(--trait); }
+  .badge.IA { background: #e4ecfb; border-color: var(--exterieur); color: var(--exterieur); }
+  .avis { font-size: 21px; font-weight: 600; margin: 12px 0 4px; }
+  .article { border: 1px solid var(--trait); border-radius: 8px; padding: 8px 12px; margin-bottom: 6px; }
+  textarea { min-height: 74px; resize: vertical; }
+  @media (max-width: 860px) { .bureau { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<nav class="haut"><strong>Réglementation</strong><a href="/arbitre.html">Arbitre vocal</a><a href="/commission.html" aria-current="page">Commission</a><a href="/swagger.html">API</a></nav>
+<main>
+  <h1>Commission de discipline</h1>
+  <p class="doux">L'assistant prépare le dossier. La commission décide.</p>
+  <p><a class="bouton" href="/arbitre.html">🎙️ Ouvrir l'arbitre vocal</a></p>
+  <p id="erreur" class="erreur" role="alert"></p>
+  <div class="bureau">
+    <div>
+      <section class="carte"><h2>Dossiers</h2>
+        <label>État <select id="statut"><option value="DEPOSE">Déposés</option><option value="INSTRUIT">Instruits, à décider</option><option value="DECIDE">Décidés, appel possible</option><option value="CLOS">Clos</option></select></label>
+        <div id="liste" style="margin-top:12px"></div>
+      </section>
+      <section class="carte"><h2>Contester un carton</h2>
+        <form id="depot">
+          <label>Match clôturé <select id="matchs"></select></label><br>
+          <label>Carton <select id="cartons"></select></label><br>
+          <label>Motif de l'entraîneur <textarea id="motifDepot" required maxlength="5000" placeholder="La vidéo montre que le joueur touche le ballon"></textarea></label><br>
+          <button class="principal">Déposer le dossier</button>
+        </form>
+      </section>
+    </div>
+    <div id="detail"><section class="carte doux">Choisir un dossier, ou en déposer un.</section></div>
+  </div>
+</main>
+<script type="module">
+import { $, el, api, lireJoueurs, nomEquipe, nomJoueur, options } from '/commun.js';
+
+const VERDICTS = { FONDEE: 'Accepter la réclamation', NON_FONDEE: 'Refuser la réclamation', IRRECEVABLE: 'Déclarer irrecevable' };
+const AVIS = { FONDEE: 'Réclamation à accepter', NON_FONDEE: 'Réclamation à refuser', IRRECEVABLE: 'Réclamation irrecevable' };
+const EFFETS = { AUCUN: 'Aucun', ANNULER_SANCTION: 'Annuler la sanction', SUSPENDRE: 'Suspendre un joueur', REJOUER_MATCH: 'Rejouer le match', FORFAIT: 'Match perdu par forfait' };
+const EFFETS_PAR_TYPE = { RESERVE_QUALIFICATION: ['FORFAIT'], RESERVE_TECHNIQUE: ['REJOUER_MATCH'], RECLAMATION: ['REJOUER_MATCH', 'FORFAIT', 'SUSPENDRE'],
+  APPEL_SANCTION: ['ANNULER_SANCTION'], RAPPORT_ARBITRE: ['REJOUER_MATCH', 'FORFAIT', 'SUSPENDRE'] }; // same as TypeDossier
+const TYPES = { APPEL_SANCTION: 'Sanction contestée', RECLAMATION: 'Réclamation', RESERVE_QUALIFICATION: 'Réserve de qualification', RESERVE_TECHNIQUE: 'Réserve technique', RAPPORT_ARBITRE: 'Rapport de l\'arbitre' };
+const CARTONS = { AVERTISSEMENT: 'Carton jaune', EXCLUSION: 'Carton rouge' };
+let matchs = new Map(), dossier = null, joueurs = [], analyses = new Map();
+const essayer = f => async (...x) => { $('erreur').textContent = ''; try { await f(...x); } catch (e) { $('erreur').textContent = e.message; scrollTo(0, 0); } };
+
+// ---------------------------------------------------------------- list and new claim
+async function lister(choisi = dossier?.id) {
+  const liste = await api('GET', `/discipline/dossiers?statut=${$('statut').value}`);
+  $('liste').replaceChildren(...liste.toReversed().map(d => el('button', { 'aria-pressed': d.id === choisi, onclick: essayer(() => ouvrir(d.id)) },
+    TYPES[d.type] + (d.instance === 2 ? ' (appel)' : ''), el('small', { textContent: d.motif.slice(0, 70) }), el('small', { textContent: new Date(d.deposeLe).toLocaleString('fr-FR') }))));
+  if (!liste.length) $('liste').textContent = 'Aucun dossier dans cet état.';
+}
+async function listerMatchs() {
+  const clos = await api('GET', '/arbitrage/feuilles?statut=CLOTUREE');
+  matchs = new Map(await Promise.all(clos.slice(0, 15).map(async f => [f.id, { feuille: f, joueurs: await lireJoueurs(f), faits: await api('GET', `/arbitrage/feuilles/${f.id}/faits`) }])));
+  const voulu = new URLSearchParams(location.search).get('feuille');
+  options($('matchs'), [...matchs].map(([id, m]) => [id, `${nomEquipe(m.joueurs, 'domicile')} ${m.feuille.scoreDomicile} - ${m.feuille.scoreExterieur} ${nomEquipe(m.joueurs, 'exterieur')}`]), matchs.has(voulu) ? voulu : undefined);
+  listerCartons();
+}
+function listerCartons() {
+  const m = matchs.get($('matchs').value);
+  const cartons = (m?.faits || []).filter(f => CARTONS[f.type] && !f.annule);
+  options($('cartons'), cartons.map(f => [f.id, `${CARTONS[f.type]}, ${nomJoueur(m.joueurs.find(j => j.personneId === f.personneId))}, ${f.minute}'`]));
+  $('depot').querySelector('button').disabled = !cartons.length;
+}
+$('matchs').onchange = listerCartons;
+$('statut').onchange = essayer(() => lister());
+$('depot').onsubmit = ev => { ev.preventDefault(); essayer(async () => {
+  const m = matchs.get($('matchs').value), carton = m.faits.find(f => f.id === $('cartons').value);
+  const d = await api('POST', '/discipline/dossiers', { matchId: m.feuille.matchId, role: 'ENTRAINEUR', equipeId: carton.equipeId,
+    cible: { type: 'SANCTION', id: carton.id }, motif: $('motifDepot').value.trim() });
+  $('motifDepot').value = ''; $('statut').value = 'DEPOSE';
+  await ouvrir(d.id);
+})(); };
+
+// ---------------------------------------------------------------- one dossier
+const matchDu = d => [...matchs.values()].find(m => m.feuille.matchId === d.matchId);
+async function ouvrir(id) {
+  dossier = await api('GET', `/discipline/dossiers/${id}`);
+  $('statut').value = dossier.statut;
+  const m = matchDu(dossier), feuille = m?.feuille;
+  joueurs = m?.joueurs || [];
+  await lister();
+  const equipe = e => !feuille ? 'Équipe' : nomEquipe(joueurs, e === feuille.equipeDomicileId ? 'domicile' : 'exterieur');
+  const carton = m?.faits.find(f => f.id === dossier.cible.id);
+  const ouvert = ['DEPOSE', 'INSTRUIT'].includes(dossier.statut);
+  $('detail').replaceChildren(
+    el('section', { className: 'carte' }, el('h2', { textContent: TYPES[dossier.type] + (dossier.instance === 2 ? ', en appel' : '') }),
+      carton ? el('p', {}, el('i', { className: `carton ${carton.type}` }), ` ${CARTONS[carton.type]}, ${nomJoueur(joueurs.find(j => j.personneId === carton.personneId))}, ${equipe(carton.equipeId)}, ${carton.minute}e minute${carton.detail ? `, pour ${carton.detail}` : ''}${carton.annule ? ' (annulé)' : ''}`) : null,
+      el('h3', { textContent: dossier.equipeDeposanteId ? `${equipe(dossier.equipeDeposanteId)} affirme` : 'L\'arbitre écrit' }), el('blockquote', { textContent: dossier.motif }),
+      ...dossier.defenses.flatMap(x => [el('h3', { textContent: `${equipe(x.equipeId)} répond` }), el('blockquote', { textContent: x.texte })]),
+      ...dossier.decisions.flatMap(x => [el('h3', { textContent: `Décision, instance ${x.instance} : ${VERDICTS[x.verdict]}` }), el('blockquote', { textContent: x.motif })]),
+      ouvert && feuille && dossier.equipeDeposanteId ? formulaireDefense(feuille) : null),
+    ...(ouvert ? [zoneAnalyse(), formulaireDecision()] : []));
+  if (analyses.has(id) && ouvert) afficherAnalyse(analyses.get(id));
+}
+function formulaireDefense(feuille) {
+  const adverse = dossier.equipeDeposanteId === feuille.equipeDomicileId ? feuille.equipeExterieurId : feuille.equipeDomicileId;
+  const texte = el('textarea', { required: true, maxLength: 5000 });
+  const form = el('form', { onsubmit: ev => { ev.preventDefault(); essayer(async () => {
+    await api('POST', `/discipline/dossiers/${dossier.id}/defenses`, { role: 'ENTRAINEUR', equipeId: adverse, texte: texte.value.trim() });
+    analyses.delete(dossier.id); // the opinion was given without this answer
+    await ouvrir(dossier.id);
+  })(); } }, el('label', { textContent: `Défense de ${nomEquipe(joueurs, adverse === feuille.equipeDomicileId ? 'domicile' : 'exterieur')}` }, texte), el('button', { textContent: 'Ajouter la défense', style: 'margin-top:8px' }));
+  return el('details', { style: 'margin-top:12px' }, el('summary', { textContent: 'Ajouter la défense de l\'équipe adverse' }), form);
+}
+
+// ---------------------------------------------------------------- assistant
+function zoneAnalyse() {
+  const bouton = el('button', { id: 'analyser', className: 'principal', textContent: 'Analyser le dossier', onclick: essayer(async () => {
+    const id = dossier.id;
+    bouton.disabled = true; bouton.textContent = 'Lecture du dossier et des règles…';
+    try { const a = await api('POST', `/discipline/dossiers/${id}/analyse`); analyses.set(id, a); if (dossier.id === id) afficherAnalyse(a); }
+    finally { bouton.disabled = false; bouton.textContent = 'Analyser de nouveau'; }
+  }) });
+  return el('section', { className: 'carte', id: 'analyse' }, el('h2', { textContent: 'Assistant de la commission' }), bouton, el('div', { id: 'avis', 'aria-live': 'polite' }));
+}
+function afficherAnalyse(a) {
+  const liste = (titre, lignes) => el('div', {}, el('h3', { textContent: titre }), lignes.length ? el('ul', {}, ...lignes.map(l => el('li', { textContent: l }))) : el('p', { className: 'doux', textContent: 'Rien au dossier.' }));
+  $('avis').replaceChildren(...[
+    el('p', { style: 'margin-top:14px' }, el('span', { className: `badge ${a.source}`, textContent: a.source === 'IA' ? `Avis d'une IA : ${a.modele}` : 'Règles simples, sans IA' }), ' ',
+      el('span', { className: 'badge', textContent: `Confiance ${{ FAIBLE: 'faible', MOYENNE: 'moyenne', ELEVEE: 'élevée' }[a.confiance]}` })),
+    a.avertissement ? el('p', { className: 'doux', textContent: a.avertissement }) : null,
+    el('p', { className: 'avis', textContent: `Suggestion : ${AVIS[a.verdict]}` }), el('p', { textContent: a.justification || '' }), el('p', { textContent: a.resume }),
+    el('div', { className: 'deux' }, liste('Pour la réclamation', a.pour), liste('Contre la réclamation', a.contre)),
+    liste('Faits enregistrés', a.faits),
+    el('h3', { textContent: 'Articles du règlement de ce match' }),
+    ...(a.articles.length ? a.articles.map(x => el('div', { className: 'article' }, el('strong', { textContent: `✓ ${x.article} ` }), x.libelle)) : [el('p', { className: 'doux', textContent: 'Aucun article retenu.' })]),
+    a.articlesRejetes.length ? el('p', { className: 'erreur', textContent: `Écartés, car absents de ce règlement : ${a.articlesRejetes.join(', ')}` }) : null,
+    el('button', { textContent: 'Reprendre cette suggestion dans la décision', onclick: () => {
+      $('verdict').value = a.verdict; $('verdict').onchange();
+      if (a.effet && a.verdict === 'FONDEE') { $('effet').value = a.effet; $('effet').onchange(); }
+      $('motifDecision').value = a.justification || ''; $('motifDecision').focus();
+    } })].filter(Boolean));
+}
+
+// ---------------------------------------------------------------- decision, always taken by a person
+function formulaireDecision() {
+  const verdict = el('select', { id: 'verdict' }), effet = el('select', { id: 'effet' }), motif = el('textarea', { id: 'motifDecision', required: true, maxLength: 5000 });
+  const equipe = el('select'), personne = el('select'), nombre = el('input', { type: 'number', min: 1, value: 1 });
+  options(verdict, [['', 'À choisir'], ...Object.entries(VERDICTS)]);
+  verdict.required = true;
+  options(effet, EFFETS_PAR_TYPE[dossier.type].map(e => [e, EFFETS[e]]));
+  options(equipe, ['domicile', 'exterieur'].map(c => [joueurs.find(j => j.cote === c)?.equipeId ?? '', nomEquipe(joueurs, c)]));
+  options(personne, joueurs.map(j => [j.personneId, nomJoueur(j)]));
+  const lEffet = el('label', { textContent: 'Effet' }, effet), lEquipe = el('label', { textContent: 'Équipe perdante' }, equipe);
+  const lPersonne = el('label', { textContent: 'Joueur suspendu' }, personne), lNombre = el('label', { textContent: 'Matchs' }, nombre);
+  const montrer = () => {
+    const accepte = verdict.value === 'FONDEE';
+    lEffet.hidden = !accepte; lEquipe.hidden = !(accepte && effet.value === 'FORFAIT');
+    lPersonne.hidden = lNombre.hidden = !(accepte && effet.value === 'SUSPENDRE');
+  };
+  verdict.onchange = effet.onchange = montrer;
+  montrer();
+  return el('section', { className: 'carte' }, el('h2', { textContent: 'Décision de la commission' }),
+    el('form', { onsubmit: ev => { ev.preventDefault(); essayer(async () => {
+      const id = dossier.id, e = verdict.value === 'FONDEE' ? effet.value : null, j = joueurs.find(x => x.personneId === personne.value);
+      const corps = { verdict: verdict.value, effet: e, motif: motif.value.trim(),
+        equipeId: e === 'FORFAIT' ? equipe.value : e === 'SUSPENDRE' ? j.equipeId : null,
+        personneId: e === 'SUSPENDRE' ? j.personneId : null, matchsSuspension: e === 'SUSPENDRE' ? +nombre.value : null };
+      if (dossier.statut === 'DEPOSE') await api('POST', `/discipline/dossiers/${id}/instruction`, { note: 'Dossier étudié par la commission' });
+      dossier.statut = 'INSTRUIT'; // if the decision is refused, do not ask for the instruction twice
+      await api('POST', `/discipline/dossiers/${id}/decision`, corps);
+      analyses.delete(id);
+      await ouvrir(id);
+    })(); } }, el('div', { className: 'champs' }, el('label', { textContent: 'Verdict' }, verdict), lEffet, lEquipe, lPersonne, lNombre),
+      el('label', { textContent: 'Motif, envoyé au club' }, motif), el('button', { className: 'principal', textContent: 'Rendre la décision', style: 'margin-top:10px' })));
+}
+essayer(async () => { await Promise.all([lister(), listerMatchs()]); })();
+</script>
+</body>
+</html>

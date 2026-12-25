@@ -24,7 +24,7 @@ public class ArbitrageEventsListener {
     }
 
     record SanctionAppliqueeV1(UUID matchId, UUID competitionId, UUID sanctionId, UUID equipeId, UUID personneId,
-                               String codeSanction) {
+                               String codeSanction, Integer minute, String motif) {
     }
 
     record SanctionAnnuleeV1(UUID sanctionId, String motif) {
@@ -67,7 +67,7 @@ public class ArbitrageEventsListener {
                 case "SanctionAppliquee" -> {
                     var p = json.treeToValue(env.payload(), SanctionAppliqueeV1.class);
                     suspensions.sanctionAppliquee(new SanctionDeMatch(p.sanctionId(), p.matchId(), p.competitionId(),
-                            p.equipeId(), p.personneId(), p.codeSanction()), env.occurredAt());
+                            p.equipeId(), p.personneId(), p.codeSanction(), p.minute(), p.motif()), env.occurredAt());
                 }
                 case "SanctionAnnulee" -> {
                     var p = json.treeToValue(env.payload(), SanctionAnnuleeV1.class);

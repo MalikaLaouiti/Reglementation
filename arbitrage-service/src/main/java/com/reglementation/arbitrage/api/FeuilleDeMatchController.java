@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.reglementation.arbitrage.application.ArbitrerMatch;
 import com.reglementation.arbitrage.application.CloturerMatch;
 import com.reglementation.arbitrage.application.PreparerMatch;
-import com.reglementation.arbitrage.domain.effectif.Inscription;
 import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
 import com.reglementation.arbitrage.domain.feuille.StatutFeuille;
 import com.reglementation.arbitrage.domain.regles.VersionReglementRef;
@@ -114,10 +113,11 @@ class FeuilleDeMatchController {
     }
 
     record InscriptionResponse(UUID equipeId, UUID personneId, String role, boolean capitaine, boolean surTerrain,
-                               boolean exclu) {
-        static InscriptionResponse from(Inscription i) {
+                               boolean exclu, String nom, Integer numero, String nomEquipe) {
+        static InscriptionResponse from(PreparerMatch.Inscrit inscrit) {
+            var i = inscrit.inscription();
             return new InscriptionResponse(i.getEquipeId(), i.getPersonneId(), i.getRole().name(), i.isCapitaine(),
-                    i.isSurTerrain(), i.isExclu());
+                    i.isSurTerrain(), i.isExclu(), inscrit.nom(), inscrit.numero(), inscrit.nomEquipe());
         }
     }
 
@@ -294,6 +294,12 @@ class FeuilleDeMatchController {
     @GetMapping("/{id}/inscriptions")
     List<InscriptionResponse> inscriptions(@PathVariable UUID id) {
         return preparer.inscriptions(id).stream().map(InscriptionResponse::from).toList();
+    }
+
+    /** Goals, cards and substitutions of the match, by minute. */
+    @GetMapping("/{id}/faits")
+    List<PreparerMatch.Fait> faits(@PathVariable UUID id) {
+        return preparer.faits(id);
     }
 
     private static List<UUID> orEmpty(List<UUID> l) {

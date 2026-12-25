@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<!-- Voice referee. Works with the sans-jwt profile only, like swagger.html. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbitre vocal - Réglementation</title>
+<link rel="stylesheet" href="/commun.css">
+<style>
+  #tableau { display: grid; grid-template-columns: 1fr auto 1fr; gap: 20px; align-items: center; background: var(--encre); color: #fff; border: 0; }
+  #tableau h2 { margin: 0; font-size: 22px; } #tableau h2:first-child { text-align: right; }
+  #score { font-size: 56px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+  #etat { text-align: center; color: #c9d6ce; font-size: 14px; }
+  .terrain { display: grid; grid-template-columns: 230px minmax(0, 1fr) 230px; gap: 16px; align-items: start; }
+  .joueurs button { display: flex; gap: 8px; width: 100%; padding: 5px 8px; margin-bottom: 3px; text-align: left; align-items: center; font-size: 14px; }
+  .joueurs b { min-width: 26px; text-align: center; border-radius: 5px; color: #fff; background: var(--domicile); }
+  .joueurs.exterieur b { background: var(--exterieur); }
+  .joueurs .sorti { opacity: .6; } .joueurs .exclu { text-decoration: line-through; }
+  .joueurs h3:first-of-type { margin-top: 0; }
+  #micro { display: block; width: 132px; height: 132px; margin: 6px auto 12px; border-radius: 50%; border: 0; background: var(--vert); color: #fff; font-size: 50px; }
+  #micro.ecoute { background: var(--rouge); animation: pouls 1.2s infinite; }
+  @keyframes pouls { 0% { box-shadow: 0 0 0 0 #c8281e88; } 100% { box-shadow: 0 0 0 26px #c8281e00; } }
+  #entendu { min-height: 32px; text-align: center; font-size: 21px; }
+  #decision { border: 2px solid var(--vert); } #decision.EXCLUSION { border-color: var(--rouge); } #decision.AVERTISSEMENT { border-color: var(--jaune); }
+  #resume { font-size: 20px; font-weight: 600; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  #faits li { padding: 7px 0; border-top: 1px solid var(--trait); } #faits li.annule { text-decoration: line-through; color: var(--doux); }
+  #faits li b { display: inline-block; min-width: 40px; }
+  #chaine li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 9px 0; opacity: .45; }
+  #chaine li.fait { opacity: 1; animation: arrive .4s; } #chaine li.fait.dernier { font-weight: 600; }
+  @keyframes arrive { from { transform: translateX(-12px); opacity: 0; } }
+  #chaine code { font-size: 13px; background: var(--vert-clair); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  @media (max-width: 980px) { .terrain { grid-template-columns: 1fr 1fr; } #centre { grid-column: 1 / -1; order: -1; } }
+</style>
+</head>
+<body>
+<nav class="haut"><strong>Réglementation</strong><a href="/arbitre.html" aria-current="page">Arbitre vocal</a><a href="/commission.html">Commission</a><a href="/swagger.html">API</a></nav>
+<main>
+  <p><a class="bouton" href="/commission.html">⚖️ Ouvrir la commission de discipline</a></p>
+  <div class="rangee" style="margin-bottom:14px">
+    <label>Match <select id="match"></select></label>
+    <label>Langue <select id="langue"><option value="fr-FR">Français</option><option value="en-US">English</option></select></label>
+    <label class="rangee" style="align-self:end;padding-bottom:9px"><input type="checkbox" id="parler" checked style="width:auto;margin:0"> Relire à voix haute, puis écouter « oui » ou « non »</label>
+  </div>
+  <p id="erreur" class="erreur" role="alert"></p>
+
+  <section id="tableau" class="carte" hidden>
+    <h2 id="nomDomicile"></h2><div><div id="score">0 - 0</div><div id="etat"></div></div><h2 id="nomExterieur"></h2>
+  </section>
+
+  <div class="terrain" id="terrain" hidden>
+    <section class="carte joueurs domicile" id="domicile"></section>
+    <div id="centre">
+      <section class="carte" id="ecouter">
+        <button id="micro" aria-label="Parler">🎙️</button>
+        <p id="entendu" aria-live="polite">Appuyer, puis parler</p>
+        <p class="doux" style="text-align:center">Exemples : carton rouge, domicile numéro 10, 30e minute, pour tacle dangereux.<br>But extérieur numéro 9, 12e minute.<br>Le 12 remplace le 7, domicile, 60e minute.</p>
+        <form id="taper" class="rangee"><input id="phrase" aria-label="Écrire la phrase" placeholder="Ou écrire la phrase ici" style="flex:1;min-width:180px;padding:9px;border:1px solid #aab8ae;border-radius:8px"><button>Comprendre</button></form>
+      </section>
+      <section class="carte" id="decision" hidden>
+        <p id="resume"></p>
+        <div class="champs">
+          <label data-champ="action">Décision <select id="action"></select></label>
+          <label data-champ="cote">Équipe <select id="cote"></select></label>
+          <label data-champ="joueur"><span id="nomJoueur">Joueur</span> <select id="joueur"></select></label>
+          <label data-champ="entrant">Entrant <select id="entrant"></select></label>
+          <label data-champ="minute">Minute <input id="minute" type="number" min="0" max="130"></label>
+          <label data-champ="minutes">Minutes ajoutées <input id="minutes" type="number" min="0" max="30"></label>
+          <label data-champ="motif">Motif (facultatif) <input id="motif"></label>
+        </div>
+        <p id="refus" class="erreur" role="alert"></p>
+        <div class="rangee"><button id="confirmer" class="principal">Confirmer</button><button id="annuler">Annuler</button></div>
+      </section>
+      <section class="carte" id="reaction" hidden><h2>Ce que les services ont fait</h2><ol id="chaine"></ol></section>
+      <section class="carte"><h2>Fil du match</h2><ol id="faits"></ol></section>
+      <section class="carte rangee" id="suite"></section>
+    </div>
+    <section class="carte joueurs exterieur" id="exterieur"></section>
+  </div>
+</main>
+<script type="module">
+import { $, el, api, lireJoueurs, nomEquipe, nomJoueur, pause, options } from '/commun.js';
+import { comprendre } from '/voix.js';
+
+let feuille = null, joueurs = [], decision = null, envoi = false;
+const ACTIONS = [['AVERTISSEMENT', 'Carton jaune'], ['EXCLUSION', 'Carton rouge'], ['NORMAL', 'But'], ['PENALTY', 'But sur penalty'],
+  ['CONTRE_SON_CAMP', 'But contre son camp'], ['REMPLACEMENT', 'Remplacement'], ['TEMPS_ADDITIONNEL', 'Temps additionnel'], ['FIN_PERIODE', 'Fin de la période']];
+const CHAMPS = { AVERTISSEMENT: ['cote', 'joueur', 'minute', 'motif'], EXCLUSION: ['cote', 'joueur', 'minute', 'motif'],
+  NORMAL: ['cote', 'joueur', 'minute'], PENALTY: ['cote', 'joueur', 'minute'], CONTRE_SON_CAMP: ['cote', 'joueur', 'minute'],
+  REMPLACEMENT: ['cote', 'joueur', 'entrant', 'minute'], TEMPS_ADDITIONNEL: ['minutes'], FIN_PERIODE: [] };
+const libelle = code => ACTIONS.find(([c]) => c === code)?.[1] ?? code;
+const joueur = id => joueurs.find(j => j.personneId === id);
+
+// ---------------------------------------------------------------- match
+async function listerMatchs() {
+  try {
+    const listes = await Promise.all(['EN_COURS', 'PREPAREE', 'TERMINEE'].map(s => api('GET', `/arbitrage/feuilles?statut=${s}`)));
+    const matchs = listes.flat(), voulu = new URLSearchParams(location.search).get('feuille');
+    const avecNoms = await Promise.all(matchs.slice(0, 15).map(async f => [f, await lireJoueurs(f).catch(() => [])]));
+    const etats = { EN_COURS: 'en cours', PREPAREE: 'pas commencé', TERMINEE: 'à clôturer' };
+    options($('match'), avecNoms.map(([f, j]) => [f.id, `${nomEquipe(j, 'domicile')} - ${nomEquipe(j, 'exterieur')} (${etats[f.statut]}, ${f.id.slice(0, 4)})`]),
+      matchs.some(f => f.id === voulu) ? voulu : undefined);
+    if (!matchs.length) return $('erreur').textContent = 'Aucun match en cours. Lancer : exemples/match.ps1 -Vocal';
+    await ouvrir();
+  } catch (e) { $('erreur').textContent = e.message; }
+}
+async function ouvrir() {
+  $('erreur').textContent = '';
+  fermer(); $('reaction').hidden = true;
+  await rafraichir($('match').value);
+}
+async function rafraichir(id = feuille.id) {
+  feuille = await api('GET', `/arbitrage/feuilles/${id}`);
+  const [j, faits] = await Promise.all([lireJoueurs(feuille), api('GET', `/arbitrage/feuilles/${id}/faits`)]);
+  joueurs = j;
+  $('tableau').hidden = $('terrain').hidden = false;
+  $('nomDomicile').textContent = nomEquipe(joueurs, 'domicile'); $('nomExterieur').textContent = nomEquipe(joueurs, 'exterieur');
+  $('score').textContent = `${feuille.scoreDomicile} - ${feuille.scoreExterieur}`;
+  $('etat').textContent = { PREPAREE: 'Avant le match', EN_COURS: `Période ${feuille.periodeCourante}`, TERMINEE: 'Match terminé, à clôturer', CLOTUREE: 'Feuille clôturée et signée' }[feuille.statut];
+  for (const cote of ['domicile', 'exterieur']) dessinerEquipe(cote, faits);
+  dessinerFaits(faits);
+  dessinerSuite();
+  $('ecouter').hidden = feuille.statut !== 'EN_COURS';
+}
+function dessinerEquipe(cote, faits) {
+  const ligne = j => {
+    const cartons = faits.filter(f => f.personneId === j.personneId && !f.annule && ['AVERTISSEMENT', 'EXCLUSION'].includes(f.type));
+    return el('button', { className: j.exclu ? 'exclu' : j.surTerrain ? '' : 'sorti', disabled: j.exclu || feuille.statut !== 'EN_COURS',
+      onclick: () => proposer({ action: 'SANCTION', code: 'AVERTISSEMENT', cote, joueur: j, minute: null }) },
+      el('b', { textContent: j.numero ?? '?' }), el('span', { textContent: (j.nom || j.personneId.slice(0, 8)) + (j.capitaine ? ' (C)' : '') }),
+      ...cartons.map(c => el('i', { className: `carton ${c.type}`, title: libelle(c.type) })));
+  };
+  const equipe = joueurs.filter(j => j.cote === cote && j.role !== 'OFFICIEL');
+  const autres = equipe.filter(j => !j.surTerrain);
+  $(cote).replaceChildren(el('h3', { textContent: 'Sur le terrain' }), ...equipe.filter(j => j.surTerrain).map(ligne),
+    ...(autres.length ? [el('h3', { textContent: 'Hors du terrain' }), ...autres.map(ligne)] : []));
+}
+function dessinerFaits(faits) {
+  const texte = f => f.type === 'BUT' ? `⚽ ${libelle(f.detail)}, ${nomJoueur(joueur(f.personneId))}`
+    : f.type === 'REMPLACEMENT' ? `🔁 ${nomJoueur(joueur(f.autrePersonneId))} remplace ${nomJoueur(joueur(f.personneId))}`
+    : ` ${libelle(f.type)}, ${nomJoueur(joueur(f.personneId))}${f.detail ? ` : ${f.detail}` : ''}`;
+  $('faits').replaceChildren(...faits.toReversed().map(f => el('li', { className: f.annule ? 'annule' : '' }, el('b', { textContent: `${f.minute}'` }),
+    ['AVERTISSEMENT', 'EXCLUSION'].includes(f.type) ? el('i', { className: `carton ${f.type}` }) : null, texte(f) + (f.annule ? ' (annulé)' : ''))));
+  if (!faits.length) $('faits').append(el('li', { className: 'doux', textContent: 'Rien pour le moment.' }));
+}
+function dessinerSuite() {
+  const bouton = (texte, action) => el('button', { className: 'principal', textContent: texte, onclick: async ev => {
+    ev.target.disabled = true; $('erreur').textContent = '';
+    try { await action(); await rafraichir(); } catch (e) { $('erreur').textContent = e.message; ev.target.disabled = false; scrollTo(0, 0); }
+  } });
+  const capitaine = cote => joueurs.find(j => j.cote === cote && j.capitaine)?.personneId;
+  const f = `/arbitrage/feuilles/${feuille.id}`;
+  $('suite').hidden = feuille.statut === 'EN_COURS';
+  $('suite').replaceChildren(...{
+    PREPAREE: () => [bouton('Donner le coup d\'envoi', () => api('POST', `${f}/coup-envoi`))],
+    EN_COURS: () => [],
+    TERMINEE: () => [bouton('Faire signer les capitaines et clôturer', () => api('POST', `${f}/cloture`,
+      { capitaineDomicileId: capitaine('domicile'), capitaineExterieurId: capitaine('exterieur') }))],
+    CLOTUREE: () => [el('a', { href: `/commission.html?feuille=${feuille.id}`, textContent: 'Contester un carton devant la commission' })]
+  }[feuille.statut]());
+}
+
+// ---------------------------------------------------------------- the decision to confirm
+const code = d => d.action === 'SANCTION' ? d.code : d.action === 'BUT' ? d.typeBut : d.action;
+function proposer(d) {
+  decision = d;
+  options($('action'), ACTIONS, code(d));
+  options($('cote'), [['', 'À choisir'], ['domicile', nomEquipe(joueurs, 'domicile')], ['exterieur', nomEquipe(joueurs, 'exterieur')]], d.cote ?? '');
+  $('minute').value = d.minute ?? ''; $('minutes').value = d.minutes ?? ''; $('motif').value = d.motif ?? '';
+  listerJoueurs(d.joueur?.personneId, d.entrant?.personneId);
+  $('refus').textContent = '';
+  $('decision').hidden = false;
+  controler();
+  $('decision').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+function listerJoueurs(sortant = $('joueur').value, entrant = $('entrant').value) {
+  const equipe = joueurs.filter(j => j.cote === $('cote').value && !j.exclu), c = $('action').value;
+  const possibles = ['AVERTISSEMENT', 'EXCLUSION'].includes(c) ? equipe : equipe.filter(j => j.surTerrain);
+  options($('joueur'), [['', 'À choisir'], ...possibles.map(j => [j.personneId, nomJoueur(j)])], sortant);
+  options($('entrant'), [['', 'À choisir'], ...equipe.filter(j => !j.surTerrain).map(j => [j.personneId, nomJoueur(j)])], entrant);
+}
+function controler() {
+  const c = $('action').value, champs = CHAMPS[c];
+  let complet = true;
+  for (const l of document.querySelectorAll('#decision [data-champ]')) {
+    const nom = l.dataset.champ;
+    if (nom === 'action') continue;
+    l.hidden = !champs.includes(nom);
+    const manque = !l.hidden && nom !== 'motif' && (!$(nom).value || !$(nom).checkValidity()); // a minute above 130 is a mishearing
+    l.classList.toggle('manque', manque);
+    if (manque) complet = false;
+  }
+  $('nomJoueur').textContent = c === 'REMPLACEMENT' ? 'Sortant' : c === 'CONTRE_SON_CAMP' ? 'Joueur qui a marqué contre son camp' : 'Joueur';
+  $('decision').className = `carte ${c}`;
+  $('resume').textContent = complet ? phraseDeRelecture() : `${libelle(c)} : compléter les champs en rouge`;
+  $('confirmer').disabled = !complet || envoi;
+  return complet;
+}
+function phraseDeRelecture() {
+  const c = $('action').value, j = joueur($('joueur').value), equipe = $('cote').value && nomEquipe(joueurs, $('cote').value);
+  const minute = `${$('minute').value}e minute`;
+  if (c === 'FIN_PERIODE') return `Fin de la période ${feuille.periodeCourante}`;
+  if (c === 'TEMPS_ADDITIONNEL') return `${$('minutes').value} minutes de temps additionnel`;
+  if (c === 'REMPLACEMENT') return `${nomJoueur(joueur($('entrant').value))} remplace ${nomJoueur(j)}, ${equipe}, ${minute}`;
+  return `${libelle(c)}, ${nomJoueur(j)}, ${equipe}, ${minute}${$('motif').value && CHAMPS[c].includes('motif') ? `, pour ${$('motif').value}` : ''}`;
+}
+function fermer() { decision = null; $('decision').hidden = true; speechSynthesis?.cancel(); }
+
+async function confirmer() {
+  if (envoi || !decision || !controler()) return;
+  envoi = true; $('confirmer').disabled = true; $('refus').textContent = '';
+  const c = $('action').value, f = `/arbitrage/feuilles/${feuille.id}`, minute = +$('minute').value, personneId = $('joueur').value, cote = $('cote').value;
+  const id = x => x === 'domicile' ? feuille.equipeDomicileId : feuille.equipeExterieurId, equipeId = id(cote);
+  try {
+    const avant = c in { AVERTISSEMENT: 1, EXCLUSION: 1 } ? await api('GET', '/notification/notifications').catch(() => []) : [];
+    if (c === 'FIN_PERIODE') await api('POST', `${f}/fin-periode`);
+    else if (c === 'TEMPS_ADDITIONNEL') await api('POST', `${f}/temps-additionnel`, { minutes: +$('minutes').value });
+    else if (c === 'REMPLACEMENT') await api('POST', `${f}/remplacements`, { equipeId, sortantId: personneId, entrantId: $('entrant').value, minute });
+    else if (c === 'AVERTISSEMENT' || c === 'EXCLUSION') await api('POST', `${f}/sanctions`, { equipeId, personneId, codeSanction: c, minute, motif: $('motif').value.trim() || null });
+    else await api('POST', `${f}/buts`, { equipeCrediteeId: c === 'CONTRE_SON_CAMP' ? id(cote === 'domicile' ? 'exterieur' : 'domicile') : equipeId, buteurId: personneId, minute, typeBut: c });
+    const dit = phraseDeRelecture();
+    fermer(); $('entendu').textContent = `Enregistré : ${dit}`; $('phrase').value = '';
+    await rafraichir();
+    suivreReaction(c, personneId, avant);
+  } catch (e) {
+    $('refus').textContent = `Refusé : ${e.message}`;
+    dire(`Refusé. ${e.message}`);
+  } finally { envoi = false; if (decision) controler(); }
+}
+
+// ---------------------------------------------------------------- what the other services did, seen through their API
+let suivi = 0;
+async function suivreReaction(c, personneId, avant) {
+  const moi = ++suivi, exclu = joueur(personneId)?.exclu;
+  $('reaction').hidden = false;
+  const etape = (service, texte, evenement, fait) => el('li', { className: fait ? 'fait' : '' }, el('span', { textContent: fait ? '✅' : '⏳' }),
+    el('div', {}, el('strong', { textContent: service }), ` ${texte} `, evenement ? el('code', { textContent: evenement }) : null));
+  const evenement = { FIN_PERIODE: 'PeriodeTerminee', REMPLACEMENT: 'RemplacementEffectue', AVERTISSEMENT: 'SanctionAppliquee', EXCLUSION: 'SanctionAppliquee', TEMPS_ADDITIONNEL: null }[c];
+  const premiere = etape('arbitrage-service', 'a vérifié les règles et enregistré la décision.', evenement === undefined ? 'ButEnregistre' : evenement, true);
+  if (!exclu || !['AVERTISSEMENT', 'EXCLUSION'].includes(c)) return $('chaine').replaceChildren(premiere);
+  let suspension = null, notification = null;
+  for (let i = 0; i < 25 && moi === suivi; i++) {
+    suspension ??= (await api('GET', `/discipline/suspensions?joueurId=${personneId}`).catch(() => []))[0] ?? null;
+    if (suspension) notification ??= (await api('GET', '/notification/notifications').catch(() => [])).find(n => n.type === 'SuspensionPrononcee' && !avant.some(a => a.id === n.id)) ?? null;
+    if (moi !== suivi) return;
+    $('chaine').replaceChildren(premiere,
+      etape('discipline-service', suspension ? `a suspendu ${nomJoueur(joueur(personneId))} pour ${suspension.matchsPrononces} match(s).` : 'reçoit le carton par Kafka…', suspension ? 'SuspensionPrononcee' : null, suspension),
+      etape('notification-service', notification ? `a traité la notification pour ${notification.destinataires || 'un joueur sans adresse connue'}.` : 'attend la suspension…', null, notification));
+    if (notification) return;
+    await pause(600);
+  }
+  if (moi === suivi) $('chaine').append(el('li', { className: 'fait' }, el('span', { textContent: '⚠️' }), 'Pas de réponse après 15 secondes : un service est peut-être arrêté.'));
+}
+
+// ---------------------------------------------------------------- voice
+const Reconnaissance = window.SpeechRecognition || window.webkitSpeechRecognition;
+let ecoute = null;
+function entendre(phrases) {
+  const lues = phrases.map(p => comprendre(p, joueurs)).filter(d => d.action);
+  $('entendu').textContent = `« ${phrases[0]} »`;
+  const d = lues.sort((x, y) => x.manque.length - y.manque.length)[0]; // the reading with the fewest gaps
+  if (d?.action === 'CONFIRMER') return decision ? confirmer() : undefined;
+  if (d?.action === 'ANNULER') { fermer(); $('entendu').textContent = 'Annulé'; return; }
+  if (!d) { $('entendu').textContent = `« ${phrases[0]} » : pas compris. Dire par exemple « carton jaune, domicile numéro 5, 40e minute ».`; return; }
+  proposer(d);
+  const complet = controler();
+  dire(complet ? `${$('resume').textContent}. Confirmez-vous ?` : 'Il manque une information.', complet);
+}
+function ecouter() {
+  if (ecoute) return ecoute.stop();
+  speechSynthesis?.cancel();
+  const r = new Reconnaissance();
+  Object.assign(r, { lang: $('langue').value, interimResults: true, maxAlternatives: 4 });
+  let final = null;
+  r.onresult = ev => {
+    const res = ev.results[ev.results.length - 1];
+    if (res.isFinal) final = [...res].map(x => x.transcript.trim()); else $('entendu').textContent = `${res[0].transcript}…`;
+  };
+  r.onerror = ev => { $('entendu').textContent = { 'not-allowed': 'Le micro est bloqué. L\'autoriser dans la barre d\'adresse, ou écrire la phrase.', 'audio-capture': 'Aucun micro trouvé. Écrire la phrase à la place.',
+    network: 'La reconnaissance vocale a besoin d\'Internet. Écrire la phrase à la place.', 'no-speech': 'Rien entendu. Réessayer.', aborted: '' }[ev.error] ?? `Micro : ${ev.error}`; };
+  r.onend = () => { ecoute = null; $('micro').classList.remove('ecoute'); $('micro').ariaLabel = 'Parler'; if (final) entendre(final); };
+  ecoute = r; $('micro').classList.add('ecoute'); $('micro').ariaLabel = 'Arrêter d\'écouter';
+  $('entendu').textContent = 'J\'écoute…';
+  r.start();
+}
+/** Free voice of the browser. Then the microphone opens again for "oui" or "non", if this decision was spoken. */
+let parVoix = false;
+function dire(texte, puisEcouter = false) {
+  if (!$('parler').checked || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(texte.replaceAll('n° ', 'numéro '));
+  u.lang = 'fr-FR';
+  const attendue = decision;
+  u.onend = () => { if (puisEcouter && parVoix && decision && decision === attendue && !ecoute) ecouter(); };
+  speechSynthesis.speak(u);
+}
+if (!Reconnaissance) { $('micro').disabled = true; $('entendu').textContent = 'Ce navigateur ne reconnaît pas la voix. Utiliser Chrome, ou écrire la phrase.'; }
+$('micro').onclick = () => { parVoix = true; ecouter(); };
+$('taper').onsubmit = ev => { ev.preventDefault(); parVoix = false; if ($('phrase').value.trim()) entendre([$('phrase').value.trim()]); };
+$('confirmer').onclick = confirmer;
+$('annuler').onclick = () => { fermer(); $('entendu').textContent = 'Annulé'; };
+$('action').onchange = $('cote').onchange = () => { listerJoueurs(); controler(); };
+for (const n of ['joueur', 'entrant', 'minute', 'minutes', 'motif']) $(n).oninput = controler;
+$('match').onchange = () => ouvrir().catch(e => { $('erreur').textContent = e.message; });
+listerMatchs();
+</script>
+</body>
+</html>

@@ -17,6 +17,7 @@ import com.reglementation.arbitrage.domain.deroulement.Phase;
 import com.reglementation.arbitrage.domain.deroulement.TempsAdditionnel;
 import com.reglementation.arbitrage.domain.effectif.Effectifs;
 import com.reglementation.arbitrage.domain.effectif.Inscription;
+import com.reglementation.arbitrage.domain.effectif.Remplacement;
 import com.reglementation.arbitrage.domain.event.ButAnnule;
 import com.reglementation.arbitrage.domain.event.ButEnregistre;
 import com.reglementation.arbitrage.domain.event.CompositionDeposee;
@@ -37,6 +38,7 @@ import com.reglementation.arbitrage.domain.reserve.Reserve;
 import com.reglementation.arbitrage.domain.reserve.TypeReserve;
 import com.reglementation.arbitrage.domain.sanction.Discipline;
 import com.reglementation.arbitrage.domain.sanction.Sanction;
+import com.reglementation.arbitrage.domain.score.But;
 import com.reglementation.arbitrage.domain.score.Score;
 import com.reglementation.arbitrage.domain.score.SeanceTirsAuBut;
 import com.reglementation.arbitrage.domain.score.TypeBut;
@@ -524,6 +526,8 @@ public class FeuilleDeMatch extends AggregateRoot {
     public MotifFin getMotifFin() { return motifFin; }
     public Instant getCoupEnvoiA() { return coupEnvoiA; }
     public List<Inscription> getInscriptions() { return effectifs.inscriptions(); }
+    public List<Remplacement> getRemplacements() { return effectifs.remplacements(); }
+    public List<But> getButs() { return score.buts(); }
     public List<Sanction> getSanctions() { return discipline.sanctions(); }
     public List<Reserve> getReserves() { return List.copyOf(reserves); }
 }

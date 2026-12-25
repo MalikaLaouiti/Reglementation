@@ -169,6 +169,25 @@ powershell -ExecutionPolicy Bypass -File exemples/match.ps1
 powershell -ExecutionPolicy Bypass -File exemples/match.ps1 -Url http://127.0.0.1:18080
 ```
 
+### Arbitre vocal et assistant de la commission
+
+Cette commande prépare un match, avec des joueurs fictifs nommés et numérotés, et ouvre la page de l'arbitre. Avec Docker Compose, ajouter `-Url http://127.0.0.1:18080` :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File exemples/match.ps1 -Vocal
+```
+
+- **`/arbitre.html`** : l'arbitre dit « carton rouge, domicile numéro 10, 30e minute, pour tacle dangereux ». La page remplit la décision et ne l'envoie qu'après sa confirmation. Ce qui manque est demandé, jamais deviné. La reconnaissance vocale est celle du navigateur : gratuite et sans clé, mais Chrome envoie le son à Google et a besoin d'Internet. Sans micro, écrire la phrase.
+- **`/commission.html`** : contester un carton d'un match clôturé, faire analyser le dossier, puis décider. L'assistant ne décide jamais : il donne un avis, noté dans le journal du dossier. Un article cité qui n'existe pas dans le règlement du match est écarté.
+
+Ces pages, comme Swagger, ne s'ouvrent qu'avec le profil `sans-jwt`.
+
+**Activer l'IA (facultatif).** Sans clé, l'assistant applique des règles simples et l'affiche. Avec une clé gratuite (Google Gemini ou Groq), remplir `IA_URL`, `IA_CLE` et `IA_MODELE` dans `.env` (voir `.env.example`), puis relancer `discipline-service`. Le service envoie le motif, les défenses, les faits et les articles, sans identifiant ni nom de joueur ; un nom écrit par un club dans son texte part quand même. Avec une offre gratuite, n'utiliser que des données de test.
+
+Les noms viennent de deux ajouts au contrat supposé du service Joueurs, à confirmer avec la plateforme : `nom` et `numero`, facultatifs, dans `LicenceValidee`, et l'événement `EquipeNommee` (`equipeId`, `nom`).
+
+Tests de la compréhension des phrases : `node --test api-gateway/src/test/js/voix.test.mjs`.
+
 ### Tester avec Swagger
 
 La gateway sert une page Swagger qui regroupe les trois services. Cette commande prépare un match et ouvre la page avec ses identifiants déjà remplis :

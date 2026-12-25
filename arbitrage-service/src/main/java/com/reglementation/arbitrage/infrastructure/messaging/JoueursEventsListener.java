@@ -12,13 +12,17 @@ import com.reglementation.arbitrage.infrastructure.persistence.JdbcEffectifsEqui
 
 /**
  * Licences and team staff from the platform Players service.
- * ponytail: assumed event names and payloads (LicenceValidee, LicenceRetiree, EntraineurAffecte);
+ * ponytail: assumed event names and payloads (LicenceValidee, LicenceRetiree, EntraineurAffecte, EquipeNommee);
  * adapt here once the Players contract is agreed (README G-02).
  */
 @Component
 public class JoueursEventsListener {
 
-    record LicenceV1(UUID joueurId, UUID equipeId) {
+    /** The name and the shirt number are optional. */
+    record LicenceV1(UUID joueurId, UUID equipeId, String nom, Integer numero) {
+    }
+
+    record EquipeNommeeV1(UUID equipeId, String nom) {
     }
 
     record EntraineurAffecteV1(String entraineurId, UUID equipeId) {
@@ -42,7 +46,7 @@ public class JoueursEventsListener {
             switch (env.type()) {
                 case "LicenceValidee" -> {
                     var p = json.treeToValue(env.payload(), LicenceV1.class);
-                    effectifs.licencier(p.joueurId(), p.equipeId());
+                    effectifs.licencier(p.joueurId(), p.equipeId(), p.nom(), p.numero());
                 }
                 case "LicenceRetiree" -> {
                     var p = json.treeToValue(env.payload(), LicenceV1.class);
@@ -51,6 +55,10 @@ public class JoueursEventsListener {
                 case "EntraineurAffecte" -> {
                     var p = json.treeToValue(env.payload(), EntraineurAffecteV1.class);
                     effectifs.affecterEntraineur(p.entraineurId(), p.equipeId());
+                }
+                case "EquipeNommee" -> {
+                    var p = json.treeToValue(env.payload(), EquipeNommeeV1.class);
+                    effectifs.nommerEquipe(p.equipeId(), p.nom());
                 }
                 default -> { } // not used here
             }

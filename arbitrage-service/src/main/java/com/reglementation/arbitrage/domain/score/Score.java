@@ -44,6 +44,10 @@ public class Score {
         return (int) buts.stream().filter(b -> !b.isAnnule() && b.getEquipeCrediteeId().equals(equipeId)).count();
     }
 
+    public List<But> buts() {
+        return List.copyOf(buts);
+    }
+
     /** The team in the lead; empty when level. */
     public Optional<UUID> enTete(UUID equipeA, UUID equipeB) {
         int a = butsDe(equipeA), b = butsDe(equipeB);

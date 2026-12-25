@@ -33,5 +33,9 @@ public class Remplacement {
         this.minute = minute;
     }
 
+    public UUID getId() { return id; }
     public UUID getEquipeId() { return equipeId; }
+    public UUID getSortantId() { return sortantId; }
+    public UUID getEntrantId() { return entrantId; }
+    public int getMinute() { return minute; }
 }

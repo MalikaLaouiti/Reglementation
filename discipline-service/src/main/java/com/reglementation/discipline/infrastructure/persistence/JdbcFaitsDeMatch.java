@@ -70,9 +70,11 @@ class JdbcFaitsDeMatch implements FaitsDeMatch {
     @Override
     public void enregistrer(SanctionDeMatch s) {
         jdbc.update("""
-                insert into sanction_de_match (sanction_id, match_id, competition_id, equipe_id, personne_id, code)
-                values (?, ?, ?, ?, ?, ?) on conflict (sanction_id) do nothing""",
-                s.sanctionId(), s.matchId(), s.competitionId(), s.equipeId(), s.personneId(), s.code());
+                insert into sanction_de_match (sanction_id, match_id, competition_id, equipe_id, personne_id, code,
+                                               minute, motif)
+                values (?, ?, ?, ?, ?, ?, ?, ?) on conflict (sanction_id) do nothing""",
+                s.sanctionId(), s.matchId(), s.competitionId(), s.equipeId(), s.personneId(), s.code(),
+                s.minute(), s.motif());
     }
 
     @Override
@@ -84,6 +86,12 @@ class JdbcFaitsDeMatch implements FaitsDeMatch {
     public Optional<SanctionDeMatch> sanctionActive(UUID sanctionId) {
         return jdbc.query("select * from sanction_de_match where sanction_id = ? and not annulee",
                 JdbcFaitsDeMatch::sanction, sanctionId).stream().findFirst();
+    }
+
+    @Override
+    public List<SanctionDeMatch> sanctionsDuMatch(UUID matchId) {
+        return jdbc.query("select * from sanction_de_match where match_id = ? and not annulee order by minute",
+                JdbcFaitsDeMatch::sanction, matchId);
     }
 
     @Override
@@ -125,7 +133,8 @@ class JdbcFaitsDeMatch implements FaitsDeMatch {
 
     private static SanctionDeMatch sanction(ResultSet rs, int ligne) throws SQLException {
         return new SanctionDeMatch(uuid(rs, "sanction_id"), uuid(rs, "match_id"), uuid(rs, "competition_id"),
-                uuid(rs, "equipe_id"), uuid(rs, "personne_id"), rs.getString("code"));
+                uuid(rs, "equipe_id"), uuid(rs, "personne_id"), rs.getString("code"),
+                rs.getObject("minute", Integer.class), rs.getString("motif"));
     }
 
     private static UUID uuid(ResultSet rs, String colonne) throws SQLException {

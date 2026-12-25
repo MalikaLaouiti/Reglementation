@@ -1,6 +1,7 @@
 package com.reglementation.arbitrage.application;
 
 import java.time.Clock;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.reglementation.arbitrage.domain.commun.AccesRefuseException;
 import com.reglementation.arbitrage.domain.commun.EtatInvalideException;
 import com.reglementation.arbitrage.domain.commun.RegleMetierException;
+import com.reglementation.arbitrage.domain.effectif.Identite;
 import com.reglementation.arbitrage.domain.effectif.Inscription;
 import com.reglementation.arbitrage.domain.feuille.FeuilleDeMatch;
 import com.reglementation.arbitrage.domain.feuille.StatutFeuille;
@@ -32,6 +34,15 @@ public class PreparerMatch {
 
     public record Composition(UUID equipeId, List<UUID> titulaires, List<UUID> remplacants, List<UUID> officiels,
                               UUID capitaineId) {
+    }
+
+    /** A person on the team sheet, with the name and number people use. All three may be null. */
+    public record Inscrit(Inscription inscription, String nom, Integer numero, String nomEquipe) {
+    }
+
+    /** One line of the match story. autrePersonneId is the player coming on. */
+    public record Fait(UUID id, String type, int minute, UUID equipeId, UUID personneId, UUID autrePersonneId,
+                       String detail, boolean annule) {
     }
 
     private final FeuilleDeMatchRepository feuilles;
@@ -118,7 +129,30 @@ public class PreparerMatch {
     }
 
     @Transactional(readOnly = true)
-    public List<Inscription> inscriptions(UUID feuilleId) {
-        return modification.charger(feuilleId).getInscriptions();
+    public List<Inscrit> inscriptions(UUID feuilleId) {
+        var f = modification.charger(feuilleId);
+        var equipes = List.of(f.getEquipeDomicileId(), f.getEquipeExterieurId());
+        var noms = effectifs.nomsEquipes(equipes);
+        var identites = effectifs.identites(equipes);
+        return f.getInscriptions().stream().map(i -> {
+            var identite = identites.stream().filter(j -> j.personneId().equals(i.getPersonneId())
+                    && j.equipeId().equals(i.getEquipeId())).findFirst();
+            return new Inscrit(i, identite.map(Identite::nom).orElse(null), identite.map(Identite::numero).orElse(null),
+                    noms.get(i.getEquipeId()));
+        }).toList();
+    }
+
+    /** Goals, cards and substitutions, by minute. Cancelled ones stay visible, marked as such. */
+    @Transactional(readOnly = true)
+    public List<Fait> faits(UUID feuilleId) {
+        var f = modification.charger(feuilleId);
+        return Stream.of(
+                f.getButs().stream().map(b -> new Fait(b.getId(), "BUT", b.getMinute(), b.getEquipeCrediteeId(),
+                        b.getButeurId(), null, b.getType().name(), b.isAnnule())),
+                f.getSanctions().stream().map(s -> new Fait(s.getId(), s.getCode(), s.getMinute(), s.getEquipeId(),
+                        s.getPersonneId(), null, s.getMotif(), s.isAnnulee())),
+                f.getRemplacements().stream().map(r -> new Fait(r.getId(), "REMPLACEMENT", r.getMinute(),
+                        r.getEquipeId(), r.getSortantId(), r.getEntrantId(), null, false)))
+                .flatMap(s -> s).sorted(Comparator.comparingInt(Fait::minute)).toList();
     }
 }

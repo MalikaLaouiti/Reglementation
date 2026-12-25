@@ -17,10 +17,13 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 
+import com.reglementation.discipline.application.AnalyserDossier;
 import com.reglementation.discipline.application.DeposerDossier;
 import com.reglementation.discipline.application.GererSuspensions;
 import com.reglementation.discipline.application.JugerDossier;
+import com.reglementation.discipline.domain.analyse.Analyse;
 import com.reglementation.discipline.domain.commun.AccesRefuseException;
+import com.reglementation.discipline.domain.commun.EtatInvalideException;
 import com.reglementation.discipline.domain.commun.RegleMetierException;
 import com.reglementation.discipline.domain.dossier.CibleContestee;
 import com.reglementation.discipline.domain.dossier.Deposant;
@@ -61,6 +64,8 @@ class SuspensionsIntegrationTest {
     DeposerDossier deposer;
     @Autowired
     JugerDossier juger;
+    @Autowired
+    AnalyserDossier analyser;
 
     final UUID reglement = UUID.randomUUID();
     final UUID competition = UUID.randomUUID();
@@ -71,7 +76,9 @@ class SuspensionsIntegrationTest {
     @BeforeEach
     void reglementPublie() throws Exception {
         reglements.on(envelope("VersionReglementPubliee", reglement, null, """
-                {"version":1,"contenu":{"bareme":[{"codeSanction":"EXCLUSION","motif":"Rouge","matchsSuspension":1}],
+                {"version":1,"contenu":{"regles":[{"id":"R1","article":"Art. 12.1","modalite":"INTERDICTION",
+                  "libelle":"Un tacle dangereux est puni d'une exclusion."}],
+                 "bareme":[{"codeSanction":"EXCLUSION","motif":"Rouge","matchsSuspension":1}],
                  "cumulAvertissements":{"seuil":3,"matchsSuspension":1},
                  "delais":{"confirmationReserveJoursOuvres":2,"reclamationJoursOuvres":2,"appelJours":7}}}"""));
         joueurs.on(envelope("EntraineurAffecte", UUID.randomUUID(), null,
@@ -153,6 +160,31 @@ class SuspensionsIntegrationTest {
     }
 
     @Test
+    void sans_cle_l_analyse_suit_les_regles_du_match_et_ne_decide_rien() throws Exception {
+        var match = coupEnvoi();
+        var rouge = sanction(match, "EXCLUSION");
+        cloture(match, "NORMALE");
+        var id = deposer.deposer(new Deposant("coach", RoleDeposant.ENTRAINEUR, equipe), match,
+                new CibleContestee(TypeCible.SANCTION, rouge), "La vidéo montre un tacle sur le ballon, pas dangereux").getId();
+
+        var analyse = analyser.analyser(id, "commission");
+
+        assertThat(analyse.source()).isEqualTo(Analyse.Source.REGLES);
+        assertThat(analyse.avertissement()).contains("Aucune clé");
+        assertThat(analyse.faits()).contains("Sanction contestée : carton rouge à la 30e minute (Tacle dangereux)");
+        assertThat(analyse.articles()).extracting(a -> a.article()).containsExactly("Art. 12.1");
+        assertThat(analyse.verdict()).isEqualTo(Verdict.FONDEE);
+        assertThat(analyse.personneId()).isEqualTo(joueur);
+        assertThat(deposer.consulter(id, "coach", false).getStatut()).isEqualTo(StatutDossier.DEPOSE);
+        assertThat(suspensions.enCours(joueur)).as("an opinion changes nothing").hasSize(1);
+        assertThat(juger.journal(id)).extracting(l -> l.action()).containsExactly("DEPOT", "ANALYSE_REGLES");
+
+        juger.instruire(id, "commission", "Vu");
+        juger.decider(id, Verdict.FONDEE, new EffetDecide(TypeEffet.ANNULER_SANCTION, null, null, null), "Vu", "commission");
+        assertThatThrownBy(() -> analyser.analyser(id, "commission")).isInstanceOf(EtatInvalideException.class);
+    }
+
+    @Test
     void reserve_confirmee_ouvre_un_dossier_et_devient_caduque_apres_le_delai() throws Exception {
         var coach = new Deposant("coach", RoleDeposant.ENTRAINEUR, equipe);
         var match = coupEnvoi();
@@ -210,7 +242,7 @@ class SuspensionsIntegrationTest {
         var id = UUID.randomUUID();
         arbitrage.on(envelope("SanctionAppliquee", UUID.randomUUID(), match, """
                 {"matchId":"%s","competitionId":"%s","sanctionId":"%s","equipeId":"%s","personneId":"%s",
-                 "codeSanction":"%s"}""".formatted(match, competition, id, equipe, joueur, code)));
+                 "codeSanction":"%s","minute":30,"motif":"Tacle dangereux"}""".formatted(match, competition, id, equipe, joueur, code)));
         return id;
     }
 

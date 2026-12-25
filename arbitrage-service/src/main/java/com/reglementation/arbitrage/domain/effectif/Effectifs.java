@@ -110,6 +110,10 @@ public class Effectifs {
                 .map(Inscription::getEquipeId).findFirst();
     }
 
+    public List<Remplacement> remplacements() {
+        return List.copyOf(remplacements);
+    }
+
     public List<Inscription> inscriptions() {
         return List.copyOf(inscriptions);
     }
