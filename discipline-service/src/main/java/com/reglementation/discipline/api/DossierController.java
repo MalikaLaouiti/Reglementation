@@ -18,8 +18,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.reglementation.discipline.application.AnalyserDossier;
 import com.reglementation.discipline.application.DeposerDossier;
 import com.reglementation.discipline.application.JugerDossier;
+import com.reglementation.discipline.domain.analyse.Analyse;
 import com.reglementation.discipline.domain.commun.AccesRefuseException;
 import com.reglementation.discipline.domain.dossier.CibleContestee;
 import com.reglementation.discipline.domain.dossier.Decision;
@@ -76,10 +78,12 @@ class DossierController {
 
     private final DeposerDossier deposer;
     private final JugerDossier juger;
+    private final AnalyserDossier analyser;
 
-    DossierController(DeposerDossier deposer, JugerDossier juger) {
+    DossierController(DeposerDossier deposer, JugerDossier juger, AnalyserDossier analyser) {
         this.deposer = deposer;
         this.juger = juger;
+        this.analyser = analyser;
     }
 
     @PostMapping
@@ -113,6 +117,13 @@ class DossierController {
     @PreAuthorize(COMMISSION)
     List<DossierResponse> lister(@RequestParam StatutDossier statut) {
         return juger.lister(statut).stream().map(DossierResponse::from).toList();
+    }
+
+    /** An opinion only: the dossier does not change, the committee decides. */
+    @PostMapping("/{id}/analyse")
+    @PreAuthorize(COMMISSION)
+    Analyse analyser(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        return analyser.analyser(id, jwt.getSubject());
     }
 
     @PostMapping("/{id}/instruction")

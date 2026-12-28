@@ -2,6 +2,7 @@ package com.reglementation.arbitrage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
@@ -159,6 +160,38 @@ class MessagingIntegrationTest {
 
         discipline.on(envelope("SuspensionPurgee", suspension, UUID.randomUUID(), "{}"));
         preparer.deposerComposition(feuille.getId(), "coach-dom", composition);
+    }
+
+    @Test
+    void noms_numeros_et_faits_du_match() throws Exception {
+        preparerProjections();
+        var remplacant = UUID.randomUUID();
+        joueurs.on(envelope("EquipeNommee", domicile, null, "{\"equipeId\":\"%s\",\"nom\":\"Lions\"}".formatted(domicile)));
+        joueurs.on(envelope("LicenceValidee", tDom.get(9), null,
+                "{\"joueurId\":\"%s\",\"equipeId\":\"%s\",\"nom\":\"Rayen Sassi\",\"numero\":10}".formatted(tDom.get(9), domicile)));
+        joueurs.on(envelope("LicenceValidee", tDom.get(9), null, // without a name: the known one stays
+                "{\"joueurId\":\"%s\",\"equipeId\":\"%s\"}".formatted(tDom.get(9), domicile)));
+        joueurs.on(envelope("LicenceValidee", remplacant, null,
+                "{\"joueurId\":\"%s\",\"equipeId\":\"%s\"}".formatted(remplacant, domicile)));
+        var id = preparer.ouvrir(ouverture("arbitre-1")).getId();
+        preparer.deposerComposition(id, "coach-dom",
+                new PreparerMatch.Composition(domicile, tDom, List.of(remplacant), List.of(), tDom.get(0)));
+        preparer.deposerComposition(id, "coach-ext",
+                new PreparerMatch.Composition(exterieur, tExt, List.of(), List.of(), tExt.get(0)));
+        preparer.donnerCoupEnvoi(id, "arbitre-1");
+        arbitrer.appliquerSanction(id, "arbitre-1", domicile, tDom.get(9), "EXCLUSION", null, 30, "Tacle dangereux");
+        arbitrer.remplacer(id, "arbitre-1", domicile, tDom.get(1), remplacant, 20);
+
+        assertThat(preparer.inscriptions(id)).filteredOn(i -> i.inscription().getPersonneId().equals(tDom.get(9)))
+                .singleElement().satisfies(i -> {
+                    assertThat(i.nom()).isEqualTo("Rayen Sassi");
+                    assertThat(i.numero()).isEqualTo(10);
+                    assertThat(i.nomEquipe()).isEqualTo("Lions");
+                });
+        assertThat(preparer.inscriptions(id)).filteredOn(i -> i.inscription().getEquipeId().equals(exterieur))
+                .hasSize(11).allSatisfy(i -> assertThat(i.nom()).isNull());
+        assertThat(preparer.faits(id)).extracting(f -> f.type(), f -> f.minute(), f -> f.autrePersonneId(), f -> f.detail())
+                .containsExactly(tuple("REMPLACEMENT", 20, remplacant, null), tuple("EXCLUSION", 30, null, "Tacle dangereux"));
     }
 
     private String suspensionPrononcee(UUID id, UUID competitionId) {

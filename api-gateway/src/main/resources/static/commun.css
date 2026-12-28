@@ -1,0 +1,29 @@
+:root { --encre: #14211b; --doux: #5b6b63; --fond: #f2f5f0; --carte: #fff; --trait: #d5ddd6; --vert: #0b5d3b;
+  --vert-clair: #e2f0e8; --jaune: #f5c518; --rouge: #c8281e; --domicile: #0b5d3b; --exterieur: #1f4e9c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--encre); font: 16px/1.45 "Segoe UI", system-ui, sans-serif; }
+nav.haut { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding: 10px 20px; background: var(--encre); color: #fff; }
+nav.haut strong { margin-right: auto; }
+nav.haut a { color: #dfe9e2; text-decoration: none; padding: 4px 0; }
+nav.haut a[aria-current] { color: #fff; box-shadow: 0 2px 0 var(--jaune); }
+main { max-width: 1320px; margin: 0 auto; padding: 18px 20px 60px; }
+h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 0 0 10px; } h3 { font-size: 15px; margin: 14px 0 4px; }
+p { margin: 0 0 10px; } .doux { color: var(--doux); font-size: 14px; }
+.carte { background: var(--carte); border: 1px solid var(--trait); border-radius: 10px; padding: 16px; margin-bottom: 16px; min-width: 0; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { padding: 9px 14px; border: 1px solid var(--trait); border-radius: 8px; background: #fff; cursor: pointer; }
+a.bouton { display: inline-block; padding: 10px 16px; border-radius: 8px; background: var(--vert); color: #fff; font-weight: 600; text-decoration: none; }
+button:hover:not(:disabled) { border-color: var(--vert); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.principal { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 600; }
+:focus-visible { outline: 3px solid var(--jaune); outline-offset: 2px; }
+label { display: block; font-size: 13px; color: var(--doux); }
+label > select, label > input, label > textarea { display: block; width: 100%; margin-top: 3px; padding: 8px; border: 1px solid #aab8ae; border-radius: 7px; background: #fff; font-size: 15px; color: var(--encre); }
+label.manque > * { border-color: var(--rouge); box-shadow: 0 0 0 2px #f6d5d2; }
+.rangee { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.erreur { color: var(--rouge); font-weight: 600; } .erreur:empty { display: none; }
+.carton { display: inline-block; width: 12px; height: 17px; border-radius: 2px; vertical-align: -3px; }
+.carton.EXCLUSION { background: var(--rouge); } .carton.AVERTISSEMENT { background: var(--jaune); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

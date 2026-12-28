@@ -1,6 +1,7 @@
 package com.reglementation.discipline.infrastructure.persistence;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,6 +13,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.reglementation.discipline.domain.port.ReglesLocales;
+import com.reglementation.discipline.domain.regles.Article;
 import com.reglementation.discipline.domain.regles.Delais;
 import com.reglementation.discipline.domain.regles.ReglesDisciplinaires;
 import com.reglementation.discipline.domain.regles.VersionReglementRef;
@@ -40,6 +42,15 @@ public class JdbcReglesLocales implements ReglesLocales {
     public Optional<ReglesDisciplinaires> pour(VersionReglementRef v) {
         return jdbc.query("select contenu::text from regles_locales where reglement_id = ? and version = ?",
                 (rs, i) -> rs.getString(1), v.reglementId(), v.numero()).stream().findFirst().map(this::lire);
+    }
+
+    @Override
+    public List<Article> articles(VersionReglementRef v) {
+        return jdbc.query("""
+                select r->>'article', r->>'libelle' from regles_locales,
+                       jsonb_array_elements(coalesce(contenu->'regles', '[]'::jsonb)) r
+                where reglement_id = ? and version = ?""",
+                (rs, i) -> new Article(rs.getString(1), rs.getString(2)), v.reglementId(), v.numero());
     }
 
     private ReglesDisciplinaires lire(String contenuJson) {

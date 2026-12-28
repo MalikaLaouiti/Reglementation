@@ -119,6 +119,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/discipline_db
       SPRING_DATASOURCE_USERNAME: discipline
       SPRING_DATASOURCE_PASSWORD: ${DISCIPLINE_DB_PASSWORD:?set it in .env}
+      IA_URL: ${IA_URL:-}                # optional AI assistant, see .env.example
+      IA_CLE: ${IA_CLE:-}
+      IA_MODELE: ${IA_MODELE:-}
       KAFKA_BOOTSTRAP: kafka:29092
       EUREKA_URL: http://discovery-server:8761/eureka
       AUTH_ISSUER_URI: ${AUTH_ISSUER_URI:?set it in .env}

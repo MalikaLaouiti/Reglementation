@@ -1,16 +1,20 @@
-# Joue un match complet par la gateway, sans JWT (profil sans-jwt).
+﻿# Joue un match complet par la gateway, sans JWT (profil sans-jwt).
 # Avant : docker compose --profile arbitrage up --build -d
 # Les services Arbitres et Joueurs de la plateforme n'existent pas ici : le script publie leurs evenements dans Kafka.
 # Option -Suspension : ouvre ensuite le match suivant et verifie que le joueur exclu y est refuse (discipline-service lance).
 # Option -Preparer : s'arrete apres le coup d'envoi, affiche les identifiants et ouvre Swagger deja rempli.
-param([string]$Url = 'http://127.0.0.1:18085', [switch]$Preparer, [switch]$Suspension)
+# Option -Vocal : comme -Preparer, mais ouvre la page de l'arbitre vocal.
+param([string]$Url = 'http://127.0.0.1:18085', [switch]$Preparer, [switch]$Vocal, [switch]$Suspension)
 $ErrorActionPreference = 'Stop'
 $OutputEncoding = [Text.Encoding]::ASCII   # pas de BOM vers Kafka
 Set-Location (Split-Path $PSScriptRoot)    # docker compose a besoin de la racine du projet
 
+# Les accents deviennent \u00e9... : PowerShell 5 ne les abime plus, ni vers l'API ni vers Kafka.
+function EnAscii($json) { [regex]::Replace($json, '[^\x00-\x7F]', { param($c) '\u{0:x4}' -f [int]$c.Value[0] }) }
+
 function Appel($methode, $chemin, $corps) {
     $p = @{ Method = $methode; Uri = "$Url$chemin"; ContentType = 'application/json' }
-    if ($null -ne $corps) { $p.Body = $corps | ConvertTo-Json -Depth 10 }
+    if ($null -ne $corps) { $p.Body = EnAscii ($corps | ConvertTo-Json -Depth 10) }
     try { Invoke-RestMethod @p } catch { throw "$methode $chemin : $($_.Exception.Message) $($_.ErrorDetails.Message)" }
 }
 
@@ -32,13 +36,19 @@ function Publier($topic, $evenements) {
 
 function Id { [guid]::NewGuid().ToString() }
 function Evenement($type, $matchId, $payload) {
-    @{ eventId = Id; type = $type; schemaVersion = 1; occurredAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-       producer = 'exemple'; aggregateId = Id; matchId = $matchId; correlationId = Id; payload = $payload } | ConvertTo-Json -Compress
+    EnAscii (@{ eventId = Id; type = $type; schemaVersion = 1; occurredAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+       producer = 'exemple'; aggregateId = Id; matchId = $matchId; correlationId = Id; payload = $payload } | ConvertTo-Json -Compress)
 }
 
 $match = Id; $competition = Id; $domicile = Id; $exterieur = Id
-$joueursDom = 1..11 | ForEach-Object { Id }
-$joueursExt = 1..11 | ForEach-Object { Id }
+# Joueurs fictifs : le numero est la place dans la liste, les 11 premiers sont titulaires.
+$nomDom = 'Lions de Byrsa'; $nomExt = 'Aigles du Cap'
+$nomsDom = 'Anis Mabrouk', 'Sami Jlassi', 'Karim Zouari', 'Nader Ferjani', 'Walid Chebbi', 'Hatem Rezgui', 'Yassine Dridi', 'Tarek Oueslati',
+    'Bilel Hamdi', 'Rayen Sassi', 'Ilyes Guesmi', 'Mehdi Louati', 'Aymen Karoui', 'Slim Haddad', 'Fares Mansour', 'Zied Bahri'
+$nomsExt = 'Omar Belaïd', 'Firas Mejri', 'Nizar Tlili', 'Hédi Slimani', 'Ziad Ammar', 'Malek Bouzid', 'Skander Naceur', 'Adem Khelil',
+    'Wassim Gharbi', 'Seif Marzouki', 'Achref Dahmani', 'Nour Hachem', 'Rami Fakhfakh', 'Jihed Sellami', 'Amir Kammoun', 'Lotfi Zribi'
+$joueursDom = $nomsDom | ForEach-Object { Id }
+$joueursExt = $nomsExt | ForEach-Object { Id }
 
 Write-Host '1. Reglement : creation, brouillon, publication'
 $reglement = Attendre 'demarrage des services' { Appel Post '/reglement/reglements' @{ nom = 'Ligue U19'; sport = 'FOOTBALL' } }
@@ -57,7 +67,14 @@ Appel Post "/reglement/reglements/$($reglement.id)/versions" @{
         varUtilisee = $true
         scoreForfait = @{ vainqueur = 3; perdant = 0 }
         delais = @{ confirmationReserveJoursOuvres = 2; reclamationJoursOuvres = 2; appelJours = 7 }
-        regles = @()
+        regles = @(
+            @{ id = 'R1'; article = 'Art. 12.1'; modalite = 'INTERDICTION'; libelle = "Un tacle qui met en danger l'intégrité physique d'un adversaire est une faute grossière, punie d'une exclusion (carton rouge)." }
+            @{ id = 'R2'; article = 'Art. 12.2'; modalite = 'INTERDICTION'; libelle = "Une faute imprudente, sans danger pour l'adversaire, est punie d'un avertissement (carton jaune)." }
+            @{ id = 'R3'; article = 'Art. 12.3'; modalite = 'OBLIGATION'; libelle = "Deux avertissements au même joueur dans un match entraînent son exclusion." }
+            @{ id = 'R4'; article = 'Art. 20.1'; modalite = 'OBLIGATION'; libelle = "Un joueur exclu est suspendu au moins un match dans la même compétition." }
+            @{ id = 'R5'; article = 'Art. 31.1'; modalite = 'AUTORISATION'; libelle = "Un club peut contester une sanction de son équipe devant la commission, dans les 7 jours." }
+            @{ id = 'R6'; article = 'Art. 31.2'; modalite = 'OBLIGATION'; libelle = "La commission annule une sanction si une preuve, comme une vidéo, montre une erreur manifeste de l'arbitre." }
+            @{ id = 'R7'; article = 'Art. 31.3'; modalite = 'OBLIGATION'; libelle = "Sans preuve contraire, les faits écrits par l'arbitre sur la feuille de match sont tenus pour exacts." })
     }
 } | Out-Null
 Appel Post "/reglement/reglements/$($reglement.id)/versions/1/publication" | Out-Null
@@ -65,10 +82,13 @@ Appel Post "/reglement/reglements/$($reglement.id)/versions/1/publication" | Out
 Write-Host '2. Plateforme : arbitre, entraineurs et licences'
 Publier 'arbitre.evenements.v1' (Evenement 'ArbitreDesigne' $match @{ matchId = $match; arbitreId = 'utilisateur-test' })
 $effectifs = @($domicile, $exterieur | ForEach-Object { Evenement 'EntraineurAffecte' $null @{ entraineurId = 'utilisateur-test'; equipeId = $_ } })
-$effectifs += $joueursDom | ForEach-Object { Evenement 'LicenceValidee' $null @{ joueurId = $_; equipeId = $domicile } }
-$effectifs += $joueursExt | ForEach-Object { Evenement 'LicenceValidee' $null @{ joueurId = $_; equipeId = $exterieur } }
+$effectifs += Evenement 'EquipeNommee' $null @{ equipeId = $domicile; nom = $nomDom }
+$effectifs += Evenement 'EquipeNommee' $null @{ equipeId = $exterieur; nom = $nomExt }
+$effectifs += 0..15 | ForEach-Object {
+    Evenement 'LicenceValidee' $null @{ joueurId = $joueursDom[$_]; equipeId = $domicile; nom = $nomsDom[$_]; numero = $_ + 1 }
+    Evenement 'LicenceValidee' $null @{ joueurId = $joueursExt[$_]; equipeId = $exterieur; nom = $nomsExt[$_]; numero = $_ + 1 } }
 $effectifs += Evenement 'ContactMisAJour' $null @{ personneId = 'utilisateur-test'; email = 'entraineur@exemple.test' }
-$effectifs += 0..10 | ForEach-Object {
+$effectifs += 0..15 | ForEach-Object {
     Evenement 'ContactMisAJour' $null @{ personneId = $joueursDom[$_]; email = "domicile$($_ + 1)@exemple.test" }
     Evenement 'ContactMisAJour' $null @{ personneId = $joueursExt[$_]; email = "exterieur$($_ + 1)@exemple.test" } }
 Publier 'joueurs.evenements.v1' $effectifs
@@ -79,9 +99,15 @@ $feuille = Attendre 'reception du reglement et de l''arbitre' { Appel Post '/arb
     reglementId = $reglement.id; versionReglement = 1 } }
 $f = "/arbitrage/feuilles/$($feuille.id)"
 Attendre 'reception des licences' {
-    Appel Put "$f/compositions/$domicile" @{ titulaires = $joueursDom; capitaineId = $joueursDom[0] }
-    Appel Put "$f/compositions/$exterieur" @{ titulaires = $joueursExt; capitaineId = $joueursExt[0] } } | Out-Null
+    Appel Put "$f/compositions/$domicile" @{ titulaires = $joueursDom[0..10]; remplacants = $joueursDom[11..15]; capitaineId = $joueursDom[0] }
+    Appel Put "$f/compositions/$exterieur" @{ titulaires = $joueursExt[0..10]; remplacants = $joueursExt[11..15]; capitaineId = $joueursExt[0] } } | Out-Null
 Appel Post "$f/coup-envoi" | Out-Null
+
+if ($Vocal) {
+    Write-Host "Match pret : $nomDom - $nomExt"
+    Start-Process "$Url/arbitre.html?feuille=$($feuille.id)"
+    exit 0
+}
 
 if ($Preparer) {
     $ids = [ordered]@{
@@ -126,7 +152,7 @@ if ($Suspension) {
         reglementId = $reglement.id; versionReglement = 1 } }
     Attendre 'reception de la suspension' {
         $refuse = $false
-        try { Appel Put "/arbitrage/feuilles/$($feuille2.id)/compositions/$domicile" @{ titulaires = $joueursDom; capitaineId = $joueursDom[0] } | Out-Null }
+        try { Appel Put "/arbitrage/feuilles/$($feuille2.id)/compositions/$domicile" @{ titulaires = $joueursDom[0..10]; capitaineId = $joueursDom[0] } | Out-Null }
         catch { if ("$_" -notmatch '422') { throw }; $refuse = $true }
         if (-not $refuse) { throw 'Le joueur suspendu est accepte : discipline-service est-il lance ?' } }
     Write-Host '   refuse (422)'

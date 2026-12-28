@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réglementation</title>
+<link rel="stylesheet" href="/commun.css">
+<style>
+  main { max-width: 900px; padding-top: 40px; }
+  h1 { font-size: 34px; }
+  .portes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 26px 0; }
+  .portes a { color: inherit; text-decoration: none; margin: 0; padding: 22px; }
+  .portes a:hover { border-color: var(--vert); }
+  .portes span { font-size: 34px; } .portes h2 { font-size: 20px; margin: 8px 0 4px; }
+  .portes p { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Réglementation</h1>
+  <p>Des règlements de football numériques, traçables et contestables.</p>
+  <div class="portes">
+    <a class="carte" href="/arbitre.html"><span aria-hidden="true">🎙️</span><h2>Arbitre vocal</h2>
+      <p>Tenir la feuille de match à la voix, et voir les services réagir.</p></a>
+    <a class="carte" href="/commission.html"><span aria-hidden="true">⚖️</span><h2>Commission de discipline</h2>
+      <p>Contester un carton, analyser le dossier avec l'assistant, décider.</p></a>
+  </div>
+  <p class="doux">Pour les développeurs : <a href="/swagger.html">Swagger</a>, la page de test de l'API.</p>
+</main>
+</body>
+</html>

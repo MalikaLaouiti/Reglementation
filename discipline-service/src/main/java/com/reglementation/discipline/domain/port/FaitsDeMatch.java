@@ -30,6 +30,9 @@ public interface FaitsDeMatch {
     /** Empty when unknown or cancelled. */
     Optional<SanctionDeMatch> sanctionActive(UUID sanctionId);
 
+    /** Cancelled sanctions left out. */
+    List<SanctionDeMatch> sanctionsDuMatch(UUID matchId);
+
     /** People cautioned in this match, cancelled cautions left out. */
     List<UUID> personnesAverties(UUID matchId);
 
