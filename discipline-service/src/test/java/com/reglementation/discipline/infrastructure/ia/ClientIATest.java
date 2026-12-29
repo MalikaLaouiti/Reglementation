@@ -37,6 +37,8 @@ class ClientIATest {
     int code = 200;
     long attente = 0;
     String corps;
+    String corpsSuivant; // when set, answers every request after the first one, with code 200
+    int appels = 0;
 
     @BeforeEach
     void demarrer() throws Exception {
@@ -48,6 +50,10 @@ class ClientIATest {
                 Thread.sleep(attente);
             } catch (InterruptedException x) {
                 Thread.currentThread().interrupt();
+            }
+            if (++appels > 1 && corpsSuivant != null) {
+                corps = corpsSuivant;
+                code = 200;
             }
             var octets = corps.getBytes(StandardCharsets.UTF_8);
             e.sendResponseHeaders(code, octets.length);
@@ -104,6 +110,26 @@ class ClientIATest {
         }
         corps = "<html>";
         assertThatThrownBy(() -> client("k").analyser(pieces())).isInstanceOf(IndisponibleException.class);
+    }
+
+    @Test
+    void reessaie_une_fois_apres_un_json_casse_ou_une_surcharge() throws Exception {
+        corps = reponse(AVIS.replace("\"contre\":", "")); // seen with gemini-flash-lite-latest
+        corpsSuivant = reponse(AVIS);
+        assertThat(client("k").analyser(pieces()).verdict()).isEqualTo(Verdict.NON_FONDEE);
+        assertThat(appels).isEqualTo(2);
+        assertThat(recu.get().path("response_format").path("type").asText()).isEqualTo("json_object");
+
+        appels = 0;
+        code = 503;
+        assertThat(client("k").analyser(pieces()).verdict()).isEqualTo(Verdict.NON_FONDEE);
+        assertThat(appels).isEqualTo(2);
+
+        appels = 0;
+        corpsSuivant = null;
+        code = 429;
+        assertThatThrownBy(() -> client("k").analyser(pieces())).hasMessage("quota gratuit atteint");
+        assertThat(appels).isEqualTo(1);
     }
 
     @Test

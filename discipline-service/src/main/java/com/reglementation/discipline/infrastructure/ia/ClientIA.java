@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -69,12 +71,24 @@ class ClientIA implements AssistantIA {
         return modele;
     }
 
+    /** Tries twice: a small model sometimes writes broken JSON, and a free plan is often overloaded (503). */
     @Override
     public Avis analyser(PiecesDuDossier pieces) {
         try {
+            return demander(pieces);
+        } catch (IndisponibleException e) {
+            // Refused key, reached quota or no answer in time: asking again at once would not help.
+            if (e.getCause() instanceof HttpClientErrorException || e.getCause() instanceof ResourceAccessException) throw e;
+            return demander(pieces);
+        }
+    }
+
+    private Avis demander(PiecesDuDossier pieces) {
+        try {
             var dossier = json.<ObjectNode>valueToTree(pieces);
             dossier.set("effetsPossibles", json.valueToTree(pieces.effetsPossibles()));
-            var requete = Map.of("model", modele, "temperature", 0.2, "messages", List.of(
+            var requete = Map.of("model", modele, "temperature", 0.2,
+                    "response_format", Map.of("type", "json_object"), "messages", List.of(
                     Map.of("role", "system", "content", CONSIGNE),
                     Map.of("role", "user", "content", dossier.toString())));
             var reponse = http.post().uri(url).contentType(MediaType.APPLICATION_JSON)
