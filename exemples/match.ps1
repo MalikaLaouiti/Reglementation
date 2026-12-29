@@ -42,7 +42,8 @@ function Evenement($type, $matchId, $payload) {
 
 $match = Id; $competition = Id; $domicile = Id; $exterieur = Id
 # Joueurs fictifs : le numero est la place dans la liste, les 11 premiers sont titulaires.
-$nomDom = 'Lions de Byrsa'; $nomExt = 'Aigles du Cap'
+# Affiche tiree au sort : les matchs se distinguent dans les listes.
+$nomDom, $nomExt = (Get-Random @('Lions de Byrsa|Aigles du Cap', 'Étoile du Lac|Racing des Oliviers', 'Union du Port|Faucons du Sud', 'Olympique des Dunes|Sporting de la Médina', 'Avenir du Golfe|Dauphins du Nord')) -split '\|'
 $nomsDom = 'Anis Mabrouk', 'Sami Jlassi', 'Karim Zouari', 'Nader Ferjani', 'Walid Chebbi', 'Hatem Rezgui', 'Yassine Dridi', 'Tarek Oueslati',
     'Bilel Hamdi', 'Rayen Sassi', 'Ilyes Guesmi', 'Mehdi Louati', 'Aymen Karoui', 'Slim Haddad', 'Fares Mansour', 'Zied Bahri'
 $nomsExt = 'Omar Belaïd', 'Firas Mejri', 'Nizar Tlili', 'Hédi Slimani', 'Ziad Ammar', 'Malek Bouzid', 'Skander Naceur', 'Adem Khelil',
@@ -123,11 +124,12 @@ if ($Preparer) {
 
 Write-Host '4. Match : buts, penalty, cartons'
 Appel Post "$f/buts" @{ equipeCrediteeId = $domicile; buteurId = $joueursDom[9]; minute = 12; typeBut = 'NORMAL' } | Out-Null
-$faute = Appel Post "$f/fautes" @{ equipeId = $domicile; auteurId = $joueursDom[3]; minute = 30; codeDecision = 'PENALTY'; avantage = $false }
-Appel Post "$f/sanctions" @{ equipeId = $domicile; personneId = $joueursDom[3]; codeSanction = 'AVERTISSEMENT'; fauteId = $faute.fauteId; minute = 30 } | Out-Null
+$faute = Appel Post "$f/fautes" @{ equipeId = $domicile; auteurId = $joueursDom[3]; minute = 30; codeDecision = 'PENALTY'; avantage = $false; description = 'Attaquant retenu par le maillot dans la surface' }
+Appel Post "$f/sanctions" @{ equipeId = $domicile; personneId = $joueursDom[3]; codeSanction = 'AVERTISSEMENT'; fauteId = $faute.fauteId; minute = 30; motif = 'maillot tiré' } | Out-Null
 Appel Post "$f/buts" @{ equipeCrediteeId = $exterieur; buteurId = $joueursExt[9]; minute = 31; typeBut = 'PENALTY' } | Out-Null
 Appel Post "$f/fin-periode" | Out-Null
-Appel Post "$f/sanctions" @{ equipeId = $domicile; personneId = $joueursDom[3]; codeSanction = 'AVERTISSEMENT'; minute = 60 } | Out-Null
+Appel Post "$f/sanctions" @{ equipeId = $domicile; personneId = $joueursDom[3]; codeSanction = 'AVERTISSEMENT'; minute = 60; motif = 'faute imprudente au milieu du terrain' } | Out-Null
+Appel Post "$f/sanctions" @{ equipeId = $exterieur; personneId = $joueursExt[5]; codeSanction = 'EXCLUSION'; minute = 70; motif = 'tacle dangereux' } | Out-Null
 Appel Post "$f/buts" @{ equipeCrediteeId = $domicile; buteurId = $joueursDom[10]; minute = 80; typeBut = 'NORMAL' } | Out-Null
 
 Write-Host '5. Un joueur exclu ne peut plus marquer : l''API doit refuser'
